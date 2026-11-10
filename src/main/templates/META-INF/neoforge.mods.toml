@@ -9,7 +9,9 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 description='''
-A NeoForge mod for Minecraft 1.21.1.
+Forge weapons with heat, hammer blows and quench media. Weapons remember every strike,
+grow through forged marks, crack, shatter into blade cores and can be rebuilt - or wound
+back with a clockwork of regret. A NeoForge mod for Minecraft 1.21.1.
 '''
 
 [[dependencies.${mod_id}]]

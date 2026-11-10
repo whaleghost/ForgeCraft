@@ -1,10 +1,19 @@
 package com.forgecraft;
 
 import com.mojang.logging.LogUtils;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import org.slf4j.Logger;
+import com.forgecraft.registry.ModBlockEntities;
+import com.forgecraft.registry.ModBlocks;
+import com.forgecraft.registry.ModComponents;
+import com.forgecraft.registry.ModCreativeTabs;
+import com.forgecraft.registry.ModEntities;
+import com.forgecraft.registry.ModItems;
+import com.forgecraft.registry.ModMenus;
 
 @Mod(ForgeCraft.MOD_ID)
 public final class ForgeCraft {
@@ -13,5 +22,19 @@ public final class ForgeCraft {
 
     public ForgeCraft(IEventBus modEventBus, ModContainer modContainer) {
         LOGGER.info("Loading {}", MOD_ID);
+
+        ModComponents.COMPONENTS.register(modEventBus);
+        ModBlocks.register(modEventBus);
+        ModItems.register(modEventBus);
+        ModBlockEntities.register(modEventBus);
+        ModMenus.register(modEventBus);
+        ModEntities.register(modEventBus);
+        ModCreativeTabs.register(modEventBus);
+
+        modContainer.registerConfig(ModConfig.Type.COMMON, ForgeCraftConfig.SPEC);
+    }
+
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }
 }

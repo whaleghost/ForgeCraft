@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "DDD",
+    "DAD",
+    "DDD"
+  ],
+  "key": {
+    "D": {
+      "item": "forgecraft:deepstone_steel_ingot"
+    },
+    "A": {
+      "item": "forgecraft:steel_forge_anvil"
+    }
+  },
+  "result": {
+    "id": "forgecraft:dwarf_forge_anvil",
+    "count": 1
+  }
+}

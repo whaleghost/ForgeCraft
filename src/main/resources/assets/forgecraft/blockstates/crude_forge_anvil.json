@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "forgecraft:block/crude_forge_anvil"
+    },
+    "facing=east": {
+      "model": "forgecraft:block/crude_forge_anvil"
+    },
+    "facing=south": {
+      "model": "forgecraft:block/crude_forge_anvil"
+    },
+    "facing=west": {
+      "model": "forgecraft:block/crude_forge_anvil"
+    }
+  }
+}

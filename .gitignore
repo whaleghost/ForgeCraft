@@ -41,3 +41,5 @@ repo/
 
 ### AI Agents ###
 /AGENTS.md
+### Runtime logs ###
+logs/

@@ -1,0 +1,29 @@
+{
+  "fuels": [
+    {
+      "item": "minecraft:coal",
+      "max_heat": 85,
+      "heat_gain": 15
+    },
+    {
+      "item": "minecraft:charcoal",
+      "max_heat": 80,
+      "heat_gain": 15
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "max_heat": 92,
+      "heat_gain": 18
+    },
+    {
+      "item": "minecraft:coal_block",
+      "max_heat": 100,
+      "heat_gain": 15
+    },
+    {
+      "item": "minecraft:lava_bucket",
+      "max_heat": 100,
+      "heat_gain": 20
+    }
+  ]
+}

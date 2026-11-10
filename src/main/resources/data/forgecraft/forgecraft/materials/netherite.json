@@ -1,0 +1,11 @@
+{
+  "tier": 7,
+  "cap": 8,
+  "heat_min": 48,
+  "heat_max": 72,
+  "heat_gain": 1.1,
+  "items": [
+    "minecraft:netherite_sword",
+    "minecraft:netherite_axe"
+  ]
+}

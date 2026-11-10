@@ -1,0 +1,74 @@
+{
+  "ranks": [
+    {
+      "target": 1,
+      "success": 100,
+      "crack": 0,
+      "downgrade": 0,
+      "shatter": 0
+    },
+    {
+      "target": 2,
+      "success": 90,
+      "crack": 8,
+      "downgrade": 2,
+      "shatter": 0
+    },
+    {
+      "target": 3,
+      "success": 80,
+      "crack": 12,
+      "downgrade": 6,
+      "shatter": 0
+    },
+    {
+      "target": 4,
+      "success": 75,
+      "crack": 15,
+      "downgrade": 8,
+      "shatter": 2
+    },
+    {
+      "target": 5,
+      "success": 65,
+      "crack": 20,
+      "downgrade": 11,
+      "shatter": 4
+    },
+    {
+      "target": 6,
+      "success": 55,
+      "crack": 24,
+      "downgrade": 14,
+      "shatter": 7
+    },
+    {
+      "target": 7,
+      "success": 45,
+      "crack": 27,
+      "downgrade": 17,
+      "shatter": 11
+    },
+    {
+      "target": 8,
+      "success": 35,
+      "crack": 30,
+      "downgrade": 20,
+      "shatter": 15
+    },
+    {
+      "target": 9,
+      "success": 25,
+      "crack": 32,
+      "downgrade": 23,
+      "shatter": 20
+    },
+    {
+      "target": 10,
+      "success": 15,
+      "crack": 34,
+      "downgrade": 26,
+      "shatter": 25
+    }
+  ]
+}
