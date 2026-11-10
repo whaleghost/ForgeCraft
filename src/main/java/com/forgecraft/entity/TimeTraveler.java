@@ -89,7 +89,7 @@ public class TimeTraveler extends PathfinderMob {
         }
         if (!hasPrice(player)) {
             player.displayClientMessage(Component.translatable("message.forgecraft.traveler_price",
-                    Component.translatable("item.minecraft.netherite_block"), 1,
+                    Component.translatable("block.minecraft.netherite_block"), 1,
                     Component.translatable("item.minecraft.diamond"), 32,
                     Component.translatable("block.minecraft.emerald_block"), 16), false);
             player.displayClientMessage(Component.translatable("message.forgecraft.traveler_quote"), false);

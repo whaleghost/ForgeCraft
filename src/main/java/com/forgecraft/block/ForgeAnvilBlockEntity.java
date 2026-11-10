@@ -659,7 +659,8 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
             return;
         }
         ItemStack base = this.items.get(SLOT_AUX);
-        if (base.isEmpty() || !ForgeDataUtils.isForgeable(base) || base.getItem() instanceof BladeCoreItem) {
+        if (base.isEmpty() || !ForgeDataUtils.isForgeable(base) || base.getItem() instanceof BladeCoreItem
+                || ForgeDataUtils.isForged(base)) {
             this.error(player, "gui.forgecraft.error.base_weapon");
             return;
         }
