@@ -43,8 +43,8 @@ public class ForgeAnvilScreen extends AbstractContainerScreen<ForgeAnvilMenu> {
     public ForgeAnvilScreen(ForgeAnvilMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = 200;
-        this.imageHeight = 252;
-        this.inventoryLabelY = 162;
+        this.imageHeight = 260;
+        this.inventoryLabelY = 170;
         this.titleLabelY = 4;
     }
 
@@ -63,11 +63,11 @@ public class ForgeAnvilScreen extends AbstractContainerScreen<ForgeAnvilMenu> {
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawSlot(graphics, x + 20 + col * 18, y + 174 + row * 18);
+                drawSlot(graphics, x + 20 + col * 18, y + 182 + row * 18);
             }
         }
         for (int col = 0; col < 9; col++) {
-            drawSlot(graphics, x + 20 + col * 18, y + 232);
+            drawSlot(graphics, x + 20 + col * 18, y + 240);
         }
 
         int barX = x + 52;
