@@ -1,7 +1,6 @@
 package com.forgecraft.menu;
 
 import javax.annotation.Nullable;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -12,23 +11,21 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
 import com.forgecraft.block.ForgeAnvilBlockEntity;
 import com.forgecraft.core.ForgeAnvilTier;
 import com.forgecraft.core.ForgeDataUtils;
 import com.forgecraft.core.ForgeMark;
-import com.forgecraft.core.FuelRegistry;
 import com.forgecraft.item.BladeCoreItem;
 import com.forgecraft.registry.ModItems;
 import com.forgecraft.registry.ModMenus;
 import com.forgecraft.registry.ModTags;
 
 /**
- * Six forge slots plus the synced session data. All actions are validated on the
- * server inside {@link ForgeAnvilBlockEntity}.
+ * The anvil menu: weapon, catalyst, auxiliary material and memory medium.
+ * Heat, fuel and quench media live in their own blocks now.
  */
 public class ForgeAnvilMenu extends AbstractContainerMenu {
-    public static final int SLOT_COUNT = 6;
+    public static final int SLOT_COUNT = 4;
     public static final int PLAYER_START = SLOT_COUNT;
     public static final int PLAYER_END = PLAYER_START + 36;
 
@@ -70,25 +67,13 @@ public class ForgeAnvilMenu extends AbstractContainerMenu {
                 return 1;
             }
         });
-        this.addSlot(new Slot(container, ForgeAnvilBlockEntity.SLOT_FUEL, 20, 30) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return FuelRegistry.isFuel(stack);
-            }
-        });
-        this.addSlot(new Slot(container, ForgeAnvilBlockEntity.SLOT_CATALYST, 20, 50) {
+        this.addSlot(new Slot(container, ForgeAnvilBlockEntity.SLOT_CATALYST, 20, 32) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.is(ModTags.CATALYSTS);
             }
         });
-        this.addSlot(new Slot(container, ForgeAnvilBlockEntity.SLOT_QUENCH, 20, 70) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return stack.is(ModTags.QUENCH_MEDIA);
-            }
-        });
-        this.addSlot(new Slot(container, ForgeAnvilBlockEntity.SLOT_AUX, 20, 90) {
+        this.addSlot(new Slot(container, ForgeAnvilBlockEntity.SLOT_AUX, 20, 54) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.is(ModTags.FORGE_MATERIALS) || stack.is(ModTags.REPAIR_MATERIALS)
@@ -96,7 +81,7 @@ public class ForgeAnvilMenu extends AbstractContainerMenu {
                         || ForgeDataUtils.isForgeable(stack);
             }
         });
-        this.addSlot(new Slot(container, ForgeAnvilBlockEntity.SLOT_MEDIA, 20, 110) {
+        this.addSlot(new Slot(container, ForgeAnvilBlockEntity.SLOT_MEDIA, 20, 76) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.is(ModTags.MEMORY_MEDIA) || stack.is(ModTags.HIGH_PURITY_EMBER_DUST);
@@ -105,11 +90,11 @@ public class ForgeAnvilMenu extends AbstractContainerMenu {
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 20 + col * 18, 162 + row * 18));
+                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 20 + col * 18, 174 + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInventory, col, 20 + col * 18, 220));
+            this.addSlot(new Slot(playerInventory, col, 20 + col * 18, 232));
         }
 
         this.addDataSlots(data);
@@ -193,11 +178,5 @@ public class ForgeAnvilMenu extends AbstractContainerMenu {
             }
         }
         return result;
-    }
-
-    /** Convenience for the screen: whether the weapon slot has enchantments. */
-    public boolean weaponHasEnchantments() {
-        ItemStack stack = this.weapon();
-        return !stack.isEmpty() && stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty() == false;
     }
 }

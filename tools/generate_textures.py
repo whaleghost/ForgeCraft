@@ -174,6 +174,63 @@ anvils = {
 for name, (base, edge, light, rivet) in anvils.items():
     save(anvil_texture(base, edge, light, rivet), BLOCK, name + "_anvil")
 
+# ---------- workshop blocks ----------
+def noisy(base, edge, seed, density=0.25):
+    img = Image.new("RGBA", (16, 16), base); d = ImageDraw.Draw(img); rnd = random.Random(seed)
+    for i in range(26):
+        x = rnd.randint(0, 15); y = rnd.randint(0, 15)
+        c = tuple(max(0, min(255, base[j] + rnd.randint(-18, 18))) for j in range(3)) + (255,)
+        d.point((x, y), fill=c)
+    d.rectangle([0, 0, 15, 15], outline=edge)
+    return img
+
+# forge hearth: sooty stone sides, coal bed top
+save(noisy((92, 86, 80), (54, 50, 46), 21), BLOCK, "forge_hearth_side")
+save(noisy((58, 52, 48), (34, 30, 28), 22), BLOCK, "forge_hearth_top")
+lit = noisy((96, 40, 16), (60, 24, 10), 23)
+d = ImageDraw.Draw(lit)
+rnd = random.Random(5)
+for i in range(40):
+    x = rnd.randint(1, 14); y = rnd.randint(1, 14)
+    c = (255, 150 + rnd.randint(0, 80), 40, 255) if rnd.random() < 0.6 else (220, 80, 20, 255)
+    d.point((x, y), fill=c)
+save(lit, BLOCK, "forge_hearth_top_lit")
+
+# bellows: wood box with leather straps and an iron nozzle
+bellows_side = noisy((124, 88, 52), (78, 54, 30), 31)
+d = ImageDraw.Draw(bellows_side)
+for y in (4, 8, 12):
+    d.line([(0, y), (15, y)], fill=(76, 50, 28, 255))
+d.line([(7, 0), (7, 15)], fill=(196, 160, 90, 255))
+save(bellows_side, BLOCK, "bellows_side")
+bellows_top = noisy((136, 98, 58), (86, 60, 34), 32)
+d = ImageDraw.Draw(bellows_top)
+d.rectangle([3, 6, 12, 9], fill=(150, 150, 158, 255))
+d.rectangle([3, 7, 12, 8], fill=(70, 70, 76, 255))
+save(bellows_top, BLOCK, "bellows_top")
+bellows_front = noisy((112, 80, 48), (70, 48, 28), 33)
+d = ImageDraw.Draw(bellows_front)
+d.rectangle([5, 5, 10, 10], fill=(150, 150, 158, 255))
+d.rectangle([6, 6, 9, 9], fill=(40, 40, 44, 255))
+save(bellows_front, BLOCK, "bellows_front")
+
+# quench barrel: staves and iron hoops
+barrel_side = noisy((104, 72, 40), (62, 42, 22), 41)
+d = ImageDraw.Draw(barrel_side)
+for x in (2, 6, 10, 14):
+    d.line([(x, 0), (x, 15)], fill=(72, 50, 28, 255))
+for y in (2, 13):
+    d.line([(0, y), (15, y)], fill=(120, 120, 128, 255))
+save(barrel_side, BLOCK, "quench_barrel_side")
+barrel_top = noisy((52, 46, 40), (30, 26, 22), 42)
+save(barrel_top, BLOCK, "quench_barrel_top")
+filled = Image.new("RGBA", (16, 16), (40, 40, 44, 255))
+d = ImageDraw.Draw(filled)
+d.ellipse([1, 1, 14, 14], fill=(60, 92, 104, 255))
+d.ellipse([3, 3, 12, 12], fill=(74, 112, 124, 255))
+d.point((6, 6), fill=(150, 190, 200, 255)); d.point((10, 9), fill=(150, 190, 200, 255))
+save(filled, BLOCK, "quench_barrel_top_filled")
+
 # ---------- entity texture (player 64x64 layout) ----------
 img = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
 robe = (44, 48, 62, 255); robe_dark = (30, 32, 44, 255); trim = (170, 132, 60, 255)

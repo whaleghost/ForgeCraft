@@ -22,10 +22,11 @@ public final class FuelRegistry {
     private FuelRegistry() {
     }
 
-    public record FuelProfile(int maxHeat, int heatGain) {
+    public record FuelProfile(int maxHeat, int heatGain, int burnTicks) {
         public static final MapCodec<FuelProfile> MAP_CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
                 Codec.INT.optionalFieldOf("max_heat", 80).forGetter(FuelProfile::maxHeat),
-                Codec.INT.optionalFieldOf("heat_gain", 15).forGetter(FuelProfile::heatGain)
+                Codec.INT.optionalFieldOf("heat_gain", 15).forGetter(FuelProfile::heatGain),
+                Codec.INT.optionalFieldOf("burn_ticks", 2400).forGetter(FuelProfile::burnTicks)
         ).apply(inst, FuelProfile::new));
 
         public static final Codec<FuelProfile> CODEC = MAP_CODEC.codec();
@@ -40,7 +41,7 @@ public final class FuelRegistry {
 
     private static final Codec<List<Entry>> FILE_CODEC = Entry.CODEC.listOf().fieldOf("fuels").codec();
 
-    public static final FuelProfile DEFAULT = new FuelProfile(80, 15);
+    public static final FuelProfile DEFAULT = new FuelProfile(80, 15, 2400);
 
     private static volatile Map<Item, FuelProfile> fuels = Map.of();
 

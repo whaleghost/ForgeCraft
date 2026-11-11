@@ -2,7 +2,6 @@ package com.forgecraft.client;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -10,19 +9,19 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import com.forgecraft.ForgeCraftConfig;
 import com.forgecraft.block.ForgeAnvilBlockEntity;
-import com.forgecraft.core.ForgeAnvilTier;
 import com.forgecraft.core.ForgeData;
 import com.forgecraft.core.ForgeDataUtils;
 import com.forgecraft.core.ForgeMark;
 import com.forgecraft.forge.ForgeActions;
+import com.forgecraft.item.BladeCoreItem;
 import com.forgecraft.menu.ForgeActionPayload;
 import com.forgecraft.menu.ForgeAnvilMenu;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Forge anvil GUI. The layout is drawn with plain fills so the mod does not need
- * a texture atlas for the interface, which keeps the screen readable at any GUI
- * scale.
+ * Forge anvil GUI. The anvil only hammers, repairs and stamps marks: heat comes
+ * from a neighbouring hearth, the bellows is a block in the world and the quench
+ * barrel is where the session is resolved.
  */
 public class ForgeAnvilScreen extends AbstractContainerScreen<ForgeAnvilMenu> {
     private static final int PANEL = 0xFF2B2B2B;
@@ -36,14 +35,16 @@ public class ForgeAnvilScreen extends AbstractContainerScreen<ForgeAnvilMenu> {
     private static final int BUTTON_HOVER = 0xFF5E5E5E;
     private static final int BUTTON_BORDER = 0xFF9A9A9A;
     private static final int GOLD = 0xFFD4AF37;
+    private static final int RED = 0xFFD96A6A;
+    private static final int GREEN = 0xFF6FBF73;
 
     private final List<ButtonDef> buttons = new ArrayList<>();
 
     public ForgeAnvilScreen(ForgeAnvilMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = 200;
-        this.imageHeight = 240;
-        this.inventoryLabelY = 150;
+        this.imageHeight = 252;
+        this.inventoryLabelY = 162;
         this.titleLabelY = 4;
     }
 
@@ -58,67 +59,107 @@ public class ForgeAnvilScreen extends AbstractContainerScreen<ForgeAnvilMenu> {
         graphics.fill(x + 2, y + 2, x + this.imageWidth - 2, y + this.imageHeight - 2, PANEL);
 
         for (int i = 0; i < ForgeAnvilMenu.SLOT_COUNT; i++) {
-            drawSlot(graphics, x + 20, y + 10 + i * 20);
+            drawSlot(graphics, x + 20, y + 10 + i * 22);
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawSlot(graphics, x + 20 + col * 18, y + 162 + row * 18);
+                drawSlot(graphics, x + 20 + col * 18, y + 174 + row * 18);
             }
         }
         for (int col = 0; col < 9; col++) {
-            drawSlot(graphics, x + 20 + col * 18, y + 220);
+            drawSlot(graphics, x + 20 + col * 18, y + 232);
         }
 
         int barX = x + 52;
         int barW = 136;
+        int heat = this.menu.data(ForgeAnvilBlockEntity.DATA_HEAT);
+        int hearthMax = this.menu.data(ForgeAnvilBlockEntity.DATA_HEARTH_MAX);
+        boolean hearthLit = this.menu.data(ForgeAnvilBlockEntity.DATA_HEARTH_LIT) == 1;
+        int progress = this.menu.data(ForgeAnvilBlockEntity.DATA_PROGRESS);
+        int quality = this.menu.data(ForgeAnvilBlockEntity.DATA_QUALITY);
+        int cracks = this.menu.data(ForgeAnvilBlockEntity.DATA_CRACKS);
+        boolean core = isCore();
 
-        // Header
         graphics.drawString(this.font, Component.translatable("gui.forgecraft.rank",
                 this.menu.data(ForgeAnvilBlockEntity.DATA_RANK),
                 this.menu.data(ForgeAnvilBlockEntity.DATA_CAP)), barX, y + 12, GOLD, false);
         graphics.drawString(this.font, Component.translatable("gui.forgecraft.tier",
                 Component.translatable(this.menu.tier().translationKey())), barX, y + 22, TEXT_DIM, false);
 
-        // Heat bar
-        int heat = this.menu.data(ForgeAnvilBlockEntity.DATA_HEAT);
-        int maxHeat = Math.max(1, this.menu.data(ForgeAnvilBlockEntity.DATA_MAX_HEAT));
-        int heatColor = heat < 40 ? 0xFF4A90D9 : heat <= 80 ? 0xFFE08A2B : 0xFFD94141;
-        graphics.drawString(this.font, Component.translatable("gui.forgecraft.heat", heat, maxHeat), barX, y + 32, heatColor, false);
-        drawBar(graphics, barX, y + 42, barW, 6, heat / (float) maxHeat, heatColor);
+        int heatColor = heat < 40 ? 0xFF4A90D9 : heat <= 80 ? 0xFFE08A2B : RED;
+        graphics.drawString(this.font, Component.translatable("gui.forgecraft.heat", heat,
+                hearthLit ? hearthMax : 0, hearthLit ? Component.translatable("gui.forgecraft.hearth_on")
+                        : Component.translatable("gui.forgecraft.hearth_off")),
+                barX, y + 32, heatColor, false);
+        drawBar(graphics, barX, y + 42, barW, 6, heat / (float) Math.max(1, hearthLit ? hearthMax : 100), heatColor);
 
-        // Progress bar
-        int progress = this.menu.data(ForgeAnvilBlockEntity.DATA_PROGRESS);
-        graphics.drawString(this.font, Component.translatable("gui.forgecraft.progress", progress), barX, y + 50, TEXT, false);
+        graphics.drawString(this.font, Component.translatable("gui.forgecraft.progress", progress),
+                barX, y + 50, progress >= 100 ? GOLD : TEXT, false);
         drawBar(graphics, barX, y + 60, barW, 6, Math.min(1.0F, progress / 130.0F), 0xFFC8A050);
 
-        // Quality bar
-        int quality = this.menu.data(ForgeAnvilBlockEntity.DATA_QUALITY);
         graphics.drawString(this.font, Component.translatable("gui.forgecraft.quality", quality,
                 this.menu.data(ForgeAnvilBlockEntity.DATA_COMBO)), barX, y + 68, TEXT, false);
-        drawBar(graphics, barX, y + 78, barW, 6, quality / 100.0F, 0xFF5EA860);
+        drawBar(graphics, barX, y + 78, barW, 6, quality / 100.0F, GREEN);
 
-        // Strike timing bar
-        if (this.menu.state() == 1) {
-            drawStrikeBar(graphics, barX, y + 86, barW);
+        if (!core && !this.menu.weapon().isEmpty() && this.menu.state() == 0) {
+            drawStrikeBar(graphics, barX, y + 84, barW);
         }
 
-        // Stats line
-        int cracks = this.menu.data(ForgeAnvilBlockEntity.DATA_CRACKS);
-        int locked = this.menu.data(ForgeAnvilBlockEntity.DATA_LOCKED_PROGRESS);
         Component stats = Component.translatable("gui.forgecraft.stats", cracks, ForgeData.MAX_CRACKS,
                 ForgeDataUtils.getOrEmpty(this.menu.weapon()).weldCount(), ForgeData.MAX_WELDS);
-        if (locked > 0 && this.menu.state() == 0) {
-            stats = stats.copy().append(" · ").append(Component.translatable("gui.forgecraft.locked_progress", locked));
+        graphics.drawString(this.font, stats, barX, y + 96, cracks > 0 ? RED : TEXT_DIM, false);
+
+        Component hint = this.hint();
+        if (hint != null) {
+            graphics.drawString(this.font, hint, barX, y + 106, this.hintColor(), false);
         }
-        graphics.drawString(this.font, stats, barX, y + 98, cracks > 0 ? 0xFFD96A6A : TEXT_DIM, false);
 
         this.buttons.clear();
         this.buildButtons(x, y);
         for (ButtonDef button : this.buttons) {
             drawButton(graphics, button, mouseX, mouseY);
         }
+    }
 
+    private Component hint() {
+        ItemStack weapon = this.menu.weapon();
+        if (weapon.isEmpty()) {
+            return Component.translatable("gui.forgecraft.hint_empty");
+        }
+        if (isCore()) {
+            return Component.translatable("gui.forgecraft.hint_core");
+        }
+        int heat = this.menu.data(ForgeAnvilBlockEntity.DATA_HEAT);
+        int progress = this.menu.data(ForgeAnvilBlockEntity.DATA_PROGRESS);
+        boolean hearthLit = this.menu.data(ForgeAnvilBlockEntity.DATA_HEARTH_LIT) == 1;
+        boolean barrel = this.menu.data(ForgeAnvilBlockEntity.DATA_BARREL) == 1;
+        int cooldown = this.menu.data(ForgeAnvilBlockEntity.DATA_BELLOWS_COOLDOWN);
+        if (!hearthLit) {
+            return Component.translatable("gui.forgecraft.hint_no_hearth");
+        }
+        if (progress >= 100) {
+            return barrel ? Component.translatable("gui.forgecraft.hint_quench")
+                    : Component.translatable("gui.forgecraft.hint_no_barrel");
+        }
+        if (heat < 40) {
+            return Component.translatable("gui.forgecraft.hint_cold");
+        }
+        if (cooldown > 0) {
+            return Component.translatable("gui.forgecraft.hint_bellows", (cooldown + 1) / 2);
+        }
+        return Component.translatable("gui.forgecraft.hint_strike");
+    }
 
+    private int hintColor() {
+        return switch (this.menu.state()) {
+            case 1 -> GOLD;
+            default -> this.menu.weapon().isEmpty() ? TEXT_DIM : 0xFFE0C070;
+        };
+    }
+
+    private boolean isCore() {
+        ItemStack weapon = this.menu.weapon();
+        return !weapon.isEmpty() && weapon.getItem() instanceof BladeCoreItem && BladeCoreItem.coreData(weapon) != null;
     }
 
     private void drawStrikeBar(GuiGraphics graphics, int x, int y, int width) {
@@ -165,41 +206,40 @@ public class ForgeAnvilScreen extends AbstractContainerScreen<ForgeAnvilMenu> {
         int right = x + 122;
         int width = 66;
         int height = 16;
-        int row1 = y + 108;
-        int row2 = y + 126;
-        int row3 = y + 144;
+        int row1 = y + 118;
+        int row2 = y + 136;
+        int row3 = y + 154;
 
-        int state = this.menu.state();
-        ItemStack weapon = this.menu.weapon();
-        boolean core = !weapon.isEmpty() && weapon.getItem() instanceof com.forgecraft.item.BladeCoreItem
-                && com.forgecraft.item.BladeCoreItem.coreData(weapon) != null;
-
-        if (state == 1) {
-            this.buttons.add(new ButtonDef(left, row1, width, height, Component.translatable("gui.forgecraft.blow"), ForgeActions.BLOW, 0));
-            this.buttons.add(new ButtonDef(right, row1, width, height, Component.translatable("gui.forgecraft.strike"), ForgeActions.STRIKE, -1));
-            this.buttons.add(new ButtonDef(left, row2, width, height, Component.translatable("gui.forgecraft.quench"), ForgeActions.QUENCH, 0));
-        } else if (state == 2) {
+        if (this.menu.state() == 1) {
             for (int i = 0; i < 3; i++) {
                 ForgeMark mark = this.menu.choice(i);
                 Component label = mark == null ? Component.literal("-") : Component.translatable(mark.translationKey());
                 this.buttons.add(new ButtonDef(left, row1 + i * 18, width + 66, height, label, ForgeActions.SELECT_MARK, i));
             }
-        } else if (core) {
+            return;
+        }
+
+        ItemStack weapon = this.menu.weapon();
+        if (weapon.isEmpty()) {
+            return;
+        }
+        if (isCore()) {
             this.buttons.add(new ButtonDef(left, row1, width, height, Component.translatable("gui.forgecraft.reforge"), ForgeActions.REFORGE, 0));
             this.buttons.add(new ButtonDef(right, row1, width, height, Component.translatable("gui.forgecraft.restore"), ForgeActions.RESTORE, 0));
             this.buttons.add(new ButtonDef(left, row2, width, height, Component.translatable("gui.forgecraft.deenchant"), ForgeActions.DEENCHANT, 0));
-        } else if (!weapon.isEmpty()) {
-            boolean forged = ForgeDataUtils.isForged(weapon);
-            this.buttons.add(new ButtonDef(left, row1, width, height, Component.translatable("gui.forgecraft.ignite"), ForgeActions.IGNITE, 0));
-            if (forged) {
-                this.buttons.add(new ButtonDef(right, row1, width, height, Component.translatable("gui.forgecraft.repair"), ForgeActions.REPAIR, 0));
-                this.buttons.add(new ButtonDef(left, row2, width, height, Component.translatable("gui.forgecraft.weld"), ForgeActions.WELD, 0));
-                this.buttons.add(new ButtonDef(right, row2, width, height, Component.translatable("gui.forgecraft.normalize"), ForgeActions.NORMALIZE, 0));
-                this.buttons.add(new ButtonDef(left, row3, width, height, Component.translatable("gui.forgecraft.deenchant"), ForgeActions.DEENCHANT, 0));
-                if (ForgeDataUtils.getOrEmpty(weapon).rank() >= 7) {
-                    this.buttons.add(new ButtonDef(right, row3, width, height, Component.translatable("gui.forgecraft.promote"), ForgeActions.PROMOTE, 0));
-                }
-            }
+            return;
+        }
+
+        this.buttons.add(new ButtonDef(left, row1, width, height, Component.translatable("gui.forgecraft.strike"), ForgeActions.STRIKE, -1));
+        if (!ForgeDataUtils.isForged(weapon)) {
+            return;
+        }
+        this.buttons.add(new ButtonDef(right, row1, width, height, Component.translatable("gui.forgecraft.repair"), ForgeActions.REPAIR, 0));
+        this.buttons.add(new ButtonDef(left, row2, width, height, Component.translatable("gui.forgecraft.weld"), ForgeActions.WELD, 0));
+        this.buttons.add(new ButtonDef(right, row2, width, height, Component.translatable("gui.forgecraft.normalize"), ForgeActions.NORMALIZE, 0));
+        this.buttons.add(new ButtonDef(left, row3, width, height, Component.translatable("gui.forgecraft.deenchant"), ForgeActions.DEENCHANT, 0));
+        if (ForgeDataUtils.getOrEmpty(weapon).rank() >= 7) {
+            this.buttons.add(new ButtonDef(right, row3, width, height, Component.translatable("gui.forgecraft.promote"), ForgeActions.PROMOTE, 0));
         }
     }
 

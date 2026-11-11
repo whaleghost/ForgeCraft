@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "facing=north,lit=false": {
+      "model": "forgecraft:block/forge_hearth"
+    },
+    "facing=north,lit=true": {
+      "model": "forgecraft:block/forge_hearth_lit"
+    },
+    "facing=east,lit=false": {
+      "model": "forgecraft:block/forge_hearth"
+    },
+    "facing=east,lit=true": {
+      "model": "forgecraft:block/forge_hearth_lit"
+    },
+    "facing=south,lit=false": {
+      "model": "forgecraft:block/forge_hearth"
+    },
+    "facing=south,lit=true": {
+      "model": "forgecraft:block/forge_hearth_lit"
+    },
+    "facing=west,lit=false": {
+      "model": "forgecraft:block/forge_hearth"
+    },
+    "facing=west,lit=true": {
+      "model": "forgecraft:block/forge_hearth_lit"
+    }
+  }
+}

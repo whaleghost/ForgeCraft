@@ -22,6 +22,16 @@ public final class ModBlockEntities {
                             ModBlocks.DRAGONFLAME_FORGE_ANVIL.get())
                     .build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.forgecraft.block.ForgeHearthBlockEntity>> FORGE_HEARTH =
+            BLOCK_ENTITIES.register("forge_hearth", () -> BlockEntityType.Builder
+                    .of((pos, state) -> new com.forgecraft.block.ForgeHearthBlockEntity(ModBlockEntities.FORGE_HEARTH.get(), pos, state), ModBlocks.FORGE_HEARTH.get())
+                    .build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.forgecraft.block.QuenchBarrelBlockEntity>> QUENCH_BARREL =
+            BLOCK_ENTITIES.register("quench_barrel", () -> BlockEntityType.Builder
+                    .of((pos, state) -> new com.forgecraft.block.QuenchBarrelBlockEntity(ModBlockEntities.QUENCH_BARREL.get(), pos, state), ModBlocks.QUENCH_BARREL.get())
+                    .build(null));
+
     public static void register(net.neoforged.bus.api.IEventBus bus) {
         BLOCK_ENTITIES.register(bus);
     }

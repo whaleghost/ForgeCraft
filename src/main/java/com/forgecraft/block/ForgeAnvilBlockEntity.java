@@ -10,7 +10,6 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -39,7 +38,6 @@ import com.forgecraft.core.ForgeAnvilTier;
 import com.forgecraft.core.ForgeData;
 import com.forgecraft.core.ForgeDataUtils;
 import com.forgecraft.core.ForgeMark;
-import com.forgecraft.core.FuelRegistry;
 import com.forgecraft.core.MarkPools;
 import com.forgecraft.core.MaterialProfile;
 import com.forgecraft.core.MaterialRegistry;
@@ -55,19 +53,17 @@ import com.forgecraft.registry.ModItems;
 import com.forgecraft.registry.ModTags;
 
 /**
- * The working state of a forge anvil: six slots plus the forging session.
- *
- * <p>Everything here is server authoritative; the client only sees the synced
- * {@link ContainerData} and the slots.</p>
+ * The anvil is a workstation, not a furnace: it hammers, repairs and stamps
+ * marks. Heat comes from an adjacent {@link ForgeHearthBlockEntity}, the
+ * bellows raises it and the {@link QuenchBarrelBlockEntity} resolves a finished
+ * forge.
  */
 public class ForgeAnvilBlockEntity extends BlockEntity implements Container, MenuProvider {
     public static final int SLOT_WEAPON = 0;
-    public static final int SLOT_FUEL = 1;
-    public static final int SLOT_CATALYST = 2;
-    public static final int SLOT_QUENCH = 3;
-    public static final int SLOT_AUX = 4;
-    public static final int SLOT_MEDIA = 5;
-    public static final int SIZE = 6;
+    public static final int SLOT_CATALYST = 1;
+    public static final int SLOT_AUX = 2;
+    public static final int SLOT_MEDIA = 3;
+    public static final int SIZE = 4;
 
     public static final int DATA_STATE = 0;
     public static final int DATA_HEAT = 1;
@@ -83,16 +79,23 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
     public static final int DATA_CHOICE_2 = 11;
     public static final int DATA_COMBO = 12;
     public static final int DATA_TIER = 13;
-    public static final int DATA_MAX_HEAT = 14;
-    public static final int DATA_RESULT = 15;
-    public static final int DATA_STRIKES = 16;
-    public static final int DATA_LOCKED_PROGRESS = 17;
-    public static final int DATA_COUNT = 18;
+    public static final int DATA_RESULT = 14;
+    public static final int DATA_HEARTH_LIT = 15;
+    public static final int DATA_HEARTH_MAX = 16;
+    public static final int DATA_BARREL = 17;
+    public static final int DATA_BELLOWS_COOLDOWN = 18;
+    public static final int DATA_COUNT = 19;
 
     private final ForgeAnvilTier tier;
     private final NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
     private final ForgeSession session = new ForgeSession();
     private int tickCounter;
+    private int bellowsCooldown;
+    @Nullable
+    private BlockPos hearthPos;
+    private boolean cachedHearthLit;
+    private int cachedHearthMax;
+    private boolean cachedBarrel;
 
     private final ContainerData dataAccess = new ContainerData() {
         @Override
@@ -100,7 +103,7 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
             return switch (index) {
                 case DATA_STATE -> ForgeAnvilBlockEntity.this.session.state().ordinal();
                 case DATA_HEAT -> ForgeAnvilBlockEntity.this.session.heat();
-                case DATA_PROGRESS -> ForgeAnvilBlockEntity.this.session.progress();
+                case DATA_PROGRESS -> ForgeAnvilBlockEntity.this.weaponData().lockedProgress();
                 case DATA_QUALITY -> ForgeAnvilBlockEntity.this.session.quality();
                 case DATA_CRACKS -> ForgeAnvilBlockEntity.this.weaponData().cracks();
                 case DATA_RANK -> ForgeAnvilBlockEntity.this.weaponData().rank();
@@ -112,10 +115,11 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
                 case DATA_CHOICE_2 -> ForgeAnvilBlockEntity.this.choiceOrdinal(2);
                 case DATA_COMBO -> ForgeAnvilBlockEntity.this.session.combo();
                 case DATA_TIER -> ForgeAnvilBlockEntity.this.tier.ordinal();
-                case DATA_MAX_HEAT -> ForgeAnvilBlockEntity.this.session.maxHeat();
                 case DATA_RESULT -> ForgeAnvilBlockEntity.this.session.resultCode();
-                case DATA_STRIKES -> ForgeAnvilBlockEntity.this.session.strikes();
-                case DATA_LOCKED_PROGRESS -> ForgeAnvilBlockEntity.this.weaponData().lockedProgress();
+                case DATA_HEARTH_LIT -> ForgeAnvilBlockEntity.this.cachedHearthLit ? 1 : 0;
+                case DATA_HEARTH_MAX -> ForgeAnvilBlockEntity.this.cachedHearthMax;
+                case DATA_BARREL -> ForgeAnvilBlockEntity.this.cachedBarrel ? 1 : 0;
+                case DATA_BELLOWS_COOLDOWN -> ForgeAnvilBlockEntity.this.bellowsCooldown;
                 default -> 0;
             };
         }
@@ -179,31 +183,62 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
             return;
         }
         this.tickCounter++;
-        if (!this.session.isForging()) {
-            return;
+        if (this.bellowsCooldown > 0) {
+            this.bellowsCooldown--;
+        }
+        if (this.tickCounter % 10 == 0) {
+            this.refreshWorkshop();
         }
         this.session.advanceMarker();
-        if (this.tickCounter % ForgeCraftConfig.HEAT_DECAY_INTERVAL.get() == 0 && this.session.heat() > 0) {
-            this.session.setHeat(this.session.heat() - 1);
+        if (this.session.isSelectingMark()) {
+            return;
+        }
+
+        boolean lit = this.cachedHearthLit;
+        if (lit) {
+            if (this.session.heat() < this.cachedHearthMax && this.tickCounter % 2 == 0) {
+                this.session.addHeat(1);
+            }
+        } else if (this.tickCounter % ForgeCraftConfig.HEAT_DECAY_INTERVAL.get() == 0 && this.session.heat() > 0) {
+            this.session.addHeat(-1);
+        }
+
+        ItemStack weapon = this.items.get(SLOT_WEAPON);
+        ForgeData data = ForgeDataUtils.get(weapon);
+        if (data == null) {
+            return;
         }
         if (this.session.heat() >= 100) {
-            this.resolveQuench(this.findNearbyPlayer(), true);
-        } else if (this.session.progress() >= 130) {
-            this.resolveQuench(this.findNearbyPlayer(), false);
+            if (data.lockedProgress() >= 100) {
+                this.resolveQuench(null, QuenchMediaRegistry.WATER, true);
+            } else {
+                this.burnWorkpiece(null, weapon, data);
+            }
+        } else if (data.lockedProgress() >= ForgeData.MAX_PROGRESS) {
+            this.resolveQuench(null, QuenchMediaRegistry.WATER, false);
         }
     }
 
-    @Nullable
-    private ServerPlayer findNearbyPlayer() {
-        if (this.level instanceof ServerLevel serverLevel) {
-            List<ServerPlayer> players = serverLevel.getPlayers(player -> player.distanceToSqr(
-                    this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 0.5, this.worldPosition.getZ() + 0.5) < 64.0D
-                    && player.containerMenu instanceof ForgeAnvilMenu menu && menu.isFor(this));
-            if (!players.isEmpty()) {
-                return players.get(0);
-            }
+    private void refreshWorkshop() {
+        if (this.level == null) {
+            return;
         }
-        return null;
+        if (this.hearthPos == null || !(this.level.getBlockEntity(this.hearthPos) instanceof ForgeHearthBlockEntity)) {
+            ForgeHearthBlockEntity found = ForgeWorkshop.findHearth(this.level, this.worldPosition, 4);
+            this.hearthPos = found == null ? null : found.getBlockPos();
+        }
+        ForgeHearthBlockEntity hearth = this.hearth();
+        this.cachedHearthLit = hearth != null && hearth.isLit();
+        this.cachedHearthMax = this.cachedHearthLit ? hearth.maxHeat() : 0;
+        this.cachedBarrel = ForgeWorkshop.findBarrel(this.level, this.worldPosition, 3) != null;
+    }
+
+    @Nullable
+    private ForgeHearthBlockEntity hearth() {
+        if (this.level == null || this.hearthPos == null) {
+            return null;
+        }
+        return this.level.getBlockEntity(this.hearthPos) instanceof ForgeHearthBlockEntity hearth ? hearth : null;
     }
 
     // ------------------------------------------------------------------
@@ -215,10 +250,7 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
             return;
         }
         switch (action) {
-            case com.forgecraft.forge.ForgeActions.IGNITE -> this.ignite(player);
-            case com.forgecraft.forge.ForgeActions.BLOW -> this.blow(player);
             case com.forgecraft.forge.ForgeActions.STRIKE -> this.strike(player, value);
-            case com.forgecraft.forge.ForgeActions.QUENCH -> this.quench(player);
             case com.forgecraft.forge.ForgeActions.SELECT_MARK -> this.selectMark(player, value);
             case com.forgecraft.forge.ForgeActions.REPAIR -> this.repair(player);
             case com.forgecraft.forge.ForgeActions.WELD -> this.weld(player);
@@ -233,172 +265,191 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
         this.setChanged();
     }
 
-    private void ignite(ServerPlayer player) {
-        if (this.session.isForging() || this.session.isSelectingMark()) {
-            return;
+    /** Called by {@link BellowsBlock}: a burst of air, limited by the hearth. */
+    public boolean pumpBellows(Player player) {
+        if (this.bellowsCooldown > 0) {
+            this.error(player, "gui.forgecraft.bellows_cooldown");
+            return false;
         }
-        ItemStack weapon = this.items.get(SLOT_WEAPON);
-        if (weapon.isEmpty() || !ForgeDataUtils.isForgeable(weapon) || weapon.getItem() instanceof BladeCoreItem) {
-            this.error(player, "gui.forgecraft.error.weapon");
-            return;
+        ForgeHearthBlockEntity hearth = this.hearth();
+        if (hearth == null || !hearth.isLit()) {
+            this.error(player, "gui.forgecraft.bellows_no_hearth");
+            return false;
         }
-        if (ForgeDataUtils.hasEnchantments(weapon)) {
-            this.error(player, "gui.forgecraft.error.enchanted");
-            return;
+        int max = hearth.maxHeat();
+        if (this.session.heat() >= max) {
+            this.error(player, "gui.forgecraft.bellows_hot", max);
+            return false;
         }
-        if (!ForgeDataUtils.isWeaponFullDurability(weapon)) {
-            this.error(player, "gui.forgecraft.error.durability");
-            return;
-        }
-        MaterialProfile profile = MaterialRegistry.get(weapon);
-        ForgeData data = ForgeDataUtils.get(weapon);
-        int rank = data == null ? 0 : data.rank();
-        int cap = data == null ? Math.min(this.tier.maxRank(), profile.cap())
-                : ForgeDataUtils.effectiveCap(data, this.tier);
-        if (rank >= cap) {
-            this.error(player, "gui.forgecraft.error.cap");
-            return;
-        }
-        ItemStack fuel = this.items.get(SLOT_FUEL);
-        if (!FuelRegistry.isFuel(fuel)) {
-            this.error(player, "gui.forgecraft.error.fuel");
-            return;
-        }
-        if (data == null) {
-            data = ForgeDataUtils.create(weapon, profile, player.getGameProfile().getName());
-            ForgeDataUtils.set(weapon, data);
-        }
-        FuelRegistry.FuelProfile fuelProfile = FuelRegistry.get(fuel);
-        fuel.shrink(1);
-
-        ItemStack media = this.items.get(SLOT_QUENCH);
-        QuenchMediaRegistry.QuenchProfile quench = QuenchMediaRegistry.get(media);
-        if (!media.isEmpty()) {
-            media.shrink(1);
-        }
-
-        int center = 20 + this.level.random.nextInt(60);
-        this.session.start(fuelProfile.maxHeat(), profile.heatGain(), quench, data.lockedProgress(), center);
-        this.playSound(SoundEvents.FLINTANDSTEEL_USE, 0.8F, 1.0F);
+        this.session.addHeat(Math.min(12, max - this.session.heat()));
+        this.bellowsCooldown = 10;
+        this.playSound(SoundEvents.FIRE_EXTINGUISH, 0.5F, 1.5F);
         this.setChanged();
+        return true;
     }
 
-    private void blow(ServerPlayer player) {
-        if (!this.session.isForging()) {
-            return;
+    /** Called by {@link QuenchBarrelBlock}: the only way to finish a forge. */
+    public boolean quenchFromBarrel(Player player, QuenchMediaRegistry.QuenchProfile profile) {
+        ItemStack weapon = this.items.get(SLOT_WEAPON);
+        ForgeData data = ForgeDataUtils.get(weapon);
+        if (data == null || weapon.isEmpty() || weapon.getItem() instanceof BladeCoreItem) {
+            this.error(player, "gui.forgecraft.quench_no_weapon");
+            return false;
         }
-        this.session.addHeat((int) Math.round(15.0F * this.session.heatGain()));
-        this.playSound(SoundEvents.FIRE_EXTINGUISH, 0.4F, 1.4F);
-    }
-
-    /** Adds heat, but never past what the chosen fuel can reach. */
-    private void addHeat(int amount) {
-        this.session.addHeat(amount);
-        this.session.setHeat(Math.min(this.session.maxHeat(), this.session.heat()));
+        int progress = data.lockedProgress();
+        if (progress <= 0) {
+            this.error(player, "gui.forgecraft.quench_no_progress");
+            return false;
+        }
+        if (progress < 100) {
+            this.session.setResultCode(5);
+            this.info(player, "gui.forgecraft.quench_low_progress", progress);
+            this.session.coolDown();
+            this.setChanged();
+            return true;
+        }
+        MaterialProfile material = MaterialRegistry.get(weapon);
+        this.resolveQuench(player instanceof ServerPlayer serverPlayer ? serverPlayer : null, profile,
+                this.session.heat() >= 100 || this.session.heat() > material.heatMax());
+        this.session.coolDown();
+        this.setChanged();
+        return true;
     }
 
     private void strike(ServerPlayer player, int markerValue) {
-        if (!this.session.isForging()) {
+        if (this.session.isSelectingMark()) {
             return;
         }
         if (this.tickCounter - this.session.lastStrikeTick() < ForgeCraftConfig.STRIKE_COOLDOWN.get()) {
             return;
         }
         ItemStack weapon = this.items.get(SLOT_WEAPON);
-        ForgeData data = ForgeDataUtils.get(weapon);
+        ForgeData data = this.ensureForgeData(player, weapon);
         if (data == null) {
-            this.session.reset();
             return;
         }
+        MaterialProfile profile = MaterialRegistry.get(weapon);
+        if (this.session.heat() < profile.heatMin()) {
+            this.error(player, "gui.forgecraft.cold", profile.heatMin());
+            this.session.markStrike(this.tickCounter);
+            return;
+        }
+
         int margin = Math.abs(Mth.clamp(markerValue, 0, 99) - this.session.strikeCenter());
         margin = Math.min(margin, 100 - margin);
         boolean perfect = ForgeCraftConfig.SIMPLIFIED_FORGE.get() || margin <= ForgeCraftConfig.PERFECT_WINDOW.get();
         boolean good = margin <= ForgeCraftConfig.GOOD_WINDOW.get();
 
-        MaterialProfile profile = MaterialRegistry.get(weapon);
-        double gain = this.session.heatGain();
+        int progress = data.lockedProgress();
         if (perfect) {
             int combo = this.session.nextCombo();
             int baseQuality = ForgeCraftConfig.SIMPLIFIED_FORGE.get() ? 3 : 8;
             this.session.addQuality(baseQuality + (combo - 1));
-            this.session.addProgress(12);
-            this.addHeat((int) Math.round(6.0F * gain));
+            progress += 12;
+            this.session.addHeat(-6);
             this.playSound(SoundEvents.ANVIL_USE, 1.0F, 1.1F);
         } else if (good) {
             this.session.breakCombo();
             this.session.addQuality(3);
-            this.session.addProgress(8);
-            this.addHeat((int) Math.round(8.0F * gain));
+            progress += 8;
+            this.session.addHeat(-8);
             this.playSound(SoundEvents.ANVIL_USE, 1.0F, 0.9F);
         } else {
             this.session.breakCombo();
             this.session.addQuality(-5);
-            this.session.addProgress(2);
-            this.addHeat((int) Math.round(14.0F * gain));
+            progress += 2;
+            this.session.addHeat(-14);
             this.playSound(SoundEvents.ANVIL_LAND, 1.0F, 0.8F);
             if (this.level.random.nextDouble() < 0.10D) {
                 if (data.cracks() >= ForgeData.MAX_CRACKS) {
                     this.shatter(player, ShatterCause.CRACK);
                     return;
                 }
-                ForgeDataUtils.set(weapon, data.withCracks(data.cracks() + 1));
-                ForgeDataUtils.refreshMaxDamage(weapon, ForgeDataUtils.getOrEmpty(weapon));
+                data = data.withCracks(data.cracks() + 1);
                 this.error(player, "gui.forgecraft.crack");
-                data = ForgeDataUtils.getOrEmpty(weapon);
             }
         }
-        this.session.strike();
-        this.session.setLastStrikeTick(this.tickCounter);
-        this.session.newCenter(20 + this.level.random.nextInt(60));
 
-        if (this.session.heat() >= 100) {
-            this.resolveQuench(player, true);
-        } else if (this.session.progress() >= 130) {
-            this.resolveQuench(player, false);
-        } else if (this.session.strikes() >= 12) {
-            this.resolveQuench(player, false);
+        boolean overheated = this.session.heat() > profile.heatMax();
+        if (overheated && this.level.random.nextDouble() < 0.15D) {
+            if (data.cracks() >= ForgeData.MAX_CRACKS) {
+                this.shatter(player, ShatterCause.OVERHEAT);
+                return;
+            }
+            data = data.withCracks(data.cracks() + 1);
+            this.error(player, "gui.forgecraft.burning");
         }
+
+        progress = Mth.clamp(progress, 0, ForgeData.MAX_PROGRESS);
+        ForgeDataUtils.set(weapon, data.withLockedProgress(progress));
+        this.session.markStrike(this.tickCounter);
+        this.session.newCenter(20 + this.level.random.nextInt(60));
+        this.setChanged();
+
+        if (progress >= ForgeData.MAX_PROGRESS) {
+            this.resolveQuench(player, QuenchMediaRegistry.WATER, overheated);
+        }
+    }
+
+    @Nullable
+    private ForgeData ensureForgeData(ServerPlayer player, ItemStack weapon) {
+        if (weapon.isEmpty() || !ForgeDataUtils.isForgeable(weapon) || weapon.getItem() instanceof BladeCoreItem) {
+            this.error(player, "gui.forgecraft.error.weapon");
+            return null;
+        }
+        if (ForgeDataUtils.hasEnchantments(weapon)) {
+            this.error(player, "gui.forgecraft.error.enchanted");
+            return null;
+        }
+        if (!ForgeDataUtils.isWeaponFullDurability(weapon)) {
+            this.error(player, "gui.forgecraft.error.durability");
+            return null;
+        }
+        ForgeData data = ForgeDataUtils.get(weapon);
+        MaterialProfile profile = MaterialRegistry.get(weapon);
+        if (data == null) {
+            data = ForgeDataUtils.create(weapon, profile, player.getGameProfile().getName());
+            ForgeDataUtils.set(weapon, data);
+            return data;
+        }
+        if (data.rank() >= ForgeDataUtils.effectiveCap(data, this.tier)) {
+            this.error(player, "gui.forgecraft.error.cap");
+            return null;
+        }
+        return data;
+    }
+
+    /** A workpiece left in the fire without enough progress simply burns. */
+    private void burnWorkpiece(@Nullable ServerPlayer player, ItemStack weapon, ForgeData data) {
+        if (data.cracks() >= ForgeData.MAX_CRACKS) {
+            this.shatter(player, ShatterCause.OVERHEAT);
+            return;
+        }
+        ForgeDataUtils.set(weapon, data.withCracks(data.cracks() + 1)
+                .withHistory(this.historyLine(player, "burn", data.cracks() + 1)));
+        this.error(player, "gui.forgecraft.burned");
+        this.session.coolDown();
         this.setChanged();
     }
 
-    private void quench(ServerPlayer player) {
-        if (!this.session.isForging()) {
-            return;
-        }
+    private void resolveQuench(@Nullable ServerPlayer player, QuenchMediaRegistry.QuenchProfile quench, boolean overheat) {
         ItemStack weapon = this.items.get(SLOT_WEAPON);
         ForgeData data = ForgeDataUtils.get(weapon);
         if (data == null) {
-            this.session.reset();
-            return;
-        }
-        if (this.session.progress() < 100) {
-            ForgeDataUtils.set(weapon, data.withLockedProgress(this.session.progress()));
-            this.session.setResultCode(5);
-            this.info(player, "gui.forgecraft.locked", this.session.progress());
-            this.session.reset();
-            return;
-        }
-        this.resolveQuench(player, this.session.heat() >= 100);
-    }
-
-    private void resolveQuench(@Nullable ServerPlayer player, boolean overheat) {
-        ItemStack weapon = this.items.get(SLOT_WEAPON);
-        ForgeData data = ForgeDataUtils.get(weapon);
-        if (data == null) {
-            this.session.reset();
+            this.session.coolDown();
             return;
         }
         MaterialProfile profile = MaterialRegistry.get(weapon);
         boolean overheated = overheat || this.session.heat() > profile.heatMax();
-        ForgeResolver.Roll roll = ForgeResolver.roll(data, this.session.quality(), this.session.progress(),
-                this.session.heat(), profile, this.session.quench(), overheated, this.level.random);
+        ForgeResolver.Roll roll = ForgeResolver.roll(data, this.session.quality(), data.lockedProgress(),
+                this.session.heat(), profile, quench, overheated, this.level.random);
 
         switch (roll.result()) {
             case SUCCESS -> this.applySuccess(player, weapon, data);
             case CRACK -> this.applyCrack(player, weapon, data);
             case DOWNGRADE -> this.applyDowngrade(player, weapon, data);
             case SHATTER -> this.shatter(player, roll.cause());
-            case LOCKED -> this.session.reset();
+            case LOCKED -> this.session.coolDown();
         }
         this.setChanged();
     }
@@ -413,29 +464,25 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
         this.session.setResultCode(2);
         this.playSound(SoundEvents.ANVIL_USE, 1.0F, 1.6F);
 
-        if (newRank >= 3 && (newRank == 3 || newRank == 6 || newRank == 9)) {
-            this.beginMarkSelect(weapon, updated, newRank, false);
+        if (newRank == 3 || newRank == 6 || newRank == 9) {
+            this.beginMarkSelect(updated, newRank, false);
             return;
         }
         if (newRank == ForgeData.MAX_RANK) {
-            this.beginMarkSelect(weapon, updated, newRank, true);
+            this.beginMarkSelect(updated, newRank, true);
             return;
         }
         this.info(player, "gui.forgecraft.success", newRank, updated.lineagePeak());
-        this.session.reset();
+        this.session.coolDown();
     }
 
-    private void beginMarkSelect(ItemStack weapon, ForgeData data, int rank, boolean master) {
+    private void beginMarkSelect(ForgeData data, int rank, boolean master) {
         List<ForgeMark> pool = MarkPools.poolFor(rank);
         List<ForgeMark> candidates = new ArrayList<>();
         for (ForgeMark mark : pool) {
-            if (master != mark.isMaster()) {
-                continue;
+            if (master == mark.isMaster() && data.layers(mark) < mark.maxLayers()) {
+                candidates.add(mark);
             }
-            if (data.layers(mark) >= mark.maxLayers()) {
-                continue;
-            }
-            candidates.add(mark);
         }
         if (candidates.isEmpty()) {
             candidates.addAll(pool);
@@ -460,13 +507,12 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
         ItemStack weapon = this.items.get(SLOT_WEAPON);
         ForgeData data = ForgeDataUtils.get(weapon);
         if (data == null) {
-            this.session.reset();
+            this.session.finishMarkSelect();
             return;
         }
-        ForgeData updated = data.withAddedMark(mark).withHistory(this.historyLine(player, "mark", mark.key()));
-        ForgeDataUtils.set(weapon, updated);
+        ForgeDataUtils.set(weapon, data.withAddedMark(mark).withHistory(this.historyLine(player, "mark", mark.key())));
         this.info(player, "gui.forgecraft.mark_chosen", Component.translatable(mark.translationKey()));
-        this.session.reset();
+        this.session.finishMarkSelect();
         this.setChanged();
     }
 
@@ -476,7 +522,7 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
         ForgeDataUtils.set(weapon, updated);
         ForgeDataUtils.refreshMaxDamage(weapon, updated);
         this.session.setResultCode(4);
-        this.session.reset();
+        this.session.coolDown();
         this.error(player, "gui.forgecraft.crack_result", updated.cracks(), ForgeData.MAX_CRACKS);
     }
 
@@ -491,7 +537,7 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
         ForgeDataUtils.set(weapon, updated);
         ForgeDataUtils.refreshMaxDamage(weapon, updated);
         this.session.setResultCode(4);
-        this.session.reset();
+        this.session.coolDown();
         this.error(player, "gui.forgecraft.downgrade", oldRank, newRank);
     }
 
@@ -499,7 +545,7 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
         ItemStack weapon = this.items.get(SLOT_WEAPON);
         ForgeData data = ForgeDataUtils.get(weapon);
         if (weapon.isEmpty()) {
-            this.session.reset();
+            this.session.coolDown();
             return;
         }
         int rank = data == null ? 0 : data.rank();
@@ -519,7 +565,7 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
             this.info(player, "gui.forgecraft.shattered_scrap", snapshot.getHoverName());
         }
         this.playSound(SoundEvents.ITEM_BREAK, 1.0F, 0.7F);
-        this.session.reset();
+        this.session.coolDown();
         this.setChanged();
     }
 
@@ -535,7 +581,7 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
             return;
         }
         int materialCost = 1 + (data.rank() >= 4 ? 1 : 0) + (data.rank() >= 8 ? 1 : 0);
-        if (!this.consumeTagged(SLOT_AUX, materialCost, ModTags.REPAIR_MATERIALS) || !this.consume(SLOT_FUEL, 1)) {
+        if (!this.consumeTagged(SLOT_AUX, materialCost, ModTags.REPAIR_MATERIALS)) {
             this.error(player, "gui.forgecraft.error.material", materialCost);
             return;
         }
@@ -565,7 +611,7 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
             return;
         }
         if (!this.consumeTagged(SLOT_MEDIA, 1, ModTags.HIGH_PURITY_EMBER_DUST)
-                || !this.consumeTagged(SLOT_AUX, 2, ModTags.REPAIR_MATERIALS) || !this.consume(SLOT_FUEL, 1)) {
+                || !this.consumeTagged(SLOT_AUX, 2, ModTags.REPAIR_MATERIALS)) {
             this.error(player, "gui.forgecraft.error.material", 2);
             return;
         }
@@ -593,7 +639,7 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
             return;
         }
         if (!this.consumeTagged(SLOT_MEDIA, 2, ModTags.HIGH_PURITY_EMBER_DUST)
-                || !this.consumeTagged(SLOT_AUX, 4, ModTags.REPAIR_MATERIALS) || !this.consume(SLOT_FUEL, 1)) {
+                || !this.consumeTagged(SLOT_AUX, 4, ModTags.REPAIR_MATERIALS)) {
             this.error(player, "gui.forgecraft.error.material", 4);
             return;
         }
@@ -617,7 +663,7 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
                 this.error(player, "gui.forgecraft.error.no_enchants");
                 return;
             }
-            if (!this.consumeTagged(SLOT_MEDIA, 1, ModTags.HIGH_PURITY_EMBER_DUST) || !this.consume(SLOT_FUEL, 1)) {
+            if (!this.consumeTagged(SLOT_MEDIA, 1, ModTags.HIGH_PURITY_EMBER_DUST)) {
                 this.error(player, "gui.forgecraft.error.material", 1);
                 return;
             }
@@ -632,7 +678,7 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
             this.error(player, "gui.forgecraft.error.no_enchants");
             return;
         }
-        if (!this.consumeTagged(SLOT_MEDIA, 1, ModTags.HIGH_PURITY_EMBER_DUST) || !this.consume(SLOT_FUEL, 1)) {
+        if (!this.consumeTagged(SLOT_MEDIA, 1, ModTags.HIGH_PURITY_EMBER_DUST)) {
             this.error(player, "gui.forgecraft.error.material", 1);
             return;
         }
@@ -668,7 +714,7 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
             this.error(player, "gui.forgecraft.error.same_type");
             return;
         }
-        if (!this.items.get(SLOT_MEDIA).is(ModTags.MEMORY_MEDIA) || !FuelRegistry.isFuel(this.items.get(SLOT_FUEL))) {
+        if (!this.items.get(SLOT_MEDIA).is(ModTags.MEMORY_MEDIA)) {
             this.error(player, "gui.forgecraft.error.media");
             return;
         }
@@ -704,7 +750,6 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
         coreStack.shrink(1);
         base.shrink(1);
         this.items.get(SLOT_MEDIA).shrink(1);
-        this.items.get(SLOT_FUEL).shrink(1);
         this.items.set(SLOT_WEAPON, result);
         this.info(player, "gui.forgecraft.reforged", result.getHoverName(), newRank);
         this.playSound(SoundEvents.ANVIL_USE, 1.0F, 1.4F);
@@ -744,7 +789,7 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
             this.error(player, "gui.forgecraft.error.starfire");
             return;
         }
-        if (!this.consumeTagged(SLOT_MEDIA, 1, ModTags.FORGE_MATERIALS) || !this.consume(SLOT_FUEL, 1)) {
+        if (!this.consumeTagged(SLOT_MEDIA, 1, ModTags.FORGE_MATERIALS)) {
             this.error(player, "gui.forgecraft.error.material", 1);
             return;
         }
@@ -807,15 +852,6 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
         return true;
     }
 
-    private boolean consume(int slot, int count) {
-        ItemStack stack = this.items.get(slot);
-        if (stack.isEmpty() || stack.getCount() < count) {
-            return false;
-        }
-        stack.shrink(count);
-        return true;
-    }
-
     private void giveOrDrop(@Nullable ServerPlayer player, ItemStack stack) {
         if (player != null && player.getInventory().add(stack)) {
             return;
@@ -858,27 +894,18 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
         if (this.level == null || this.level.isClientSide) {
             return;
         }
-        if (this.session.isSelectingMark()) {
-            ForgeMark first = this.session.choice(0);
-            if (first != null) {
-                ItemStack weapon = this.items.get(SLOT_WEAPON);
-                ForgeData data = ForgeDataUtils.get(weapon);
-                if (data != null) {
-                    ForgeDataUtils.set(weapon, data.withAddedMark(first)
-                            .withHistory(this.historyLine(player instanceof ServerPlayer sp ? sp : null, "mark", first.key())));
-                }
-            }
-            this.session.reset();
-            this.setChanged();
-        } else if (this.session.isForging()) {
-            ItemStack weapon = this.items.get(SLOT_WEAPON);
-            ForgeData data = ForgeDataUtils.get(weapon);
-            if (data != null) {
-                ForgeDataUtils.set(weapon, data.withLockedProgress(this.session.progress()));
-            }
-            this.session.reset();
-            this.setChanged();
+        if (!this.session.isSelectingMark()) {
+            return;
         }
+        ForgeMark first = this.session.choice(0);
+        ItemStack weapon = this.items.get(SLOT_WEAPON);
+        ForgeData data = ForgeDataUtils.get(weapon);
+        if (first != null && data != null) {
+            ForgeDataUtils.set(weapon, data.withAddedMark(first)
+                    .withHistory(this.historyLine(player instanceof ServerPlayer sp ? sp : null, "mark", first.key())));
+        }
+        this.session.finishMarkSelect();
+        this.setChanged();
     }
 
     // ------------------------------------------------------------------
@@ -889,6 +916,8 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         ContainerHelper.saveAllItems(tag, this.items, registries);
+        tag.putInt("Heat", this.session.heat());
+        tag.putInt("Quality", this.session.quality());
     }
 
     @Override
@@ -896,6 +925,8 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
         super.loadAdditional(tag, registries);
         this.items.clear();
         ContainerHelper.loadAllItems(tag, this.items, registries);
+        this.session.setHeat(tag.getInt("Heat"));
+        this.session.addQuality(tag.getInt("Quality"));
     }
 
     // ------------------------------------------------------------------
@@ -955,10 +986,6 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
         this.items.clear();
     }
 
-    // ------------------------------------------------------------------
-    // MenuProvider
-    // ------------------------------------------------------------------
-
     @Override
     public Component getDisplayName() {
         return Component.translatable("container.forgecraft.forge_anvil");
@@ -983,5 +1010,4 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container, Men
             this.items.clear();
         }
     }
-
 }

@@ -36,7 +36,8 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.INQUISITOR.get());
                         output.accept(ModItems.SILVER_NEEDLE.get());
                         for (String id : new String[]{"crude_forge_anvil", "steel_forge_anvil", "dwarf_forge_anvil",
-                                "meteoric_forge_anvil", "dragonflame_forge_anvil"}) {
+                                "meteoric_forge_anvil", "dragonflame_forge_anvil", "forge_hearth", "bellows",
+                                "quench_barrel"}) {
                             net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(
                                     net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ForgeCraft.MOD_ID, id))
                                     .ifPresent(block -> output.accept(block));

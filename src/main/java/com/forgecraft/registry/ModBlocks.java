@@ -29,6 +29,30 @@ public final class ModBlocks {
     public static final DeferredItem<BlockItem> METEORIC_FORGE_ANVIL_ITEM = ModItems.ITEMS.registerSimpleBlockItem("meteoric_forge_anvil", METEORIC_FORGE_ANVIL);
     public static final DeferredItem<BlockItem> DRAGONFLAME_FORGE_ANVIL_ITEM = ModItems.ITEMS.registerSimpleBlockItem("dragonflame_forge_anvil", DRAGONFLAME_FORGE_ANVIL);
 
+    public static final DeferredBlock<com.forgecraft.block.ForgeHearthBlock> FORGE_HEARTH =
+            BLOCKS.register("forge_hearth", () -> new com.forgecraft.block.ForgeHearthBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .strength(3.5F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.STONE)
+                    .lightLevel(state -> state.getValue(com.forgecraft.block.ForgeHearthBlock.LIT) ? 13 : 0)));
+
+    public static final DeferredBlock<com.forgecraft.block.BellowsBlock> BELLOWS =
+            BLOCKS.register("bellows", () -> new com.forgecraft.block.BellowsBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.0F)
+                    .sound(SoundType.WOOD)));
+
+    public static final DeferredBlock<com.forgecraft.block.QuenchBarrelBlock> QUENCH_BARREL =
+            BLOCKS.register("quench_barrel", () -> new com.forgecraft.block.QuenchBarrelBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5F)
+                    .sound(SoundType.WOOD)));
+
+    public static final DeferredItem<BlockItem> FORGE_HEARTH_ITEM = ModItems.ITEMS.registerSimpleBlockItem("forge_hearth", FORGE_HEARTH);
+    public static final DeferredItem<BlockItem> BELLOWS_ITEM = ModItems.ITEMS.registerSimpleBlockItem("bellows", BELLOWS);
+    public static final DeferredItem<BlockItem> QUENCH_BARREL_ITEM = ModItems.ITEMS.registerSimpleBlockItem("quench_barrel", QUENCH_BARREL);
+
     private static DeferredBlock<ForgeAnvilBlock> register(String name, ForgeAnvilTier tier) {
         return BLOCKS.register(name, () -> new ForgeAnvilBlock(BlockBehaviour.Properties.of()
                 .mapColor(MapColor.METAL)
