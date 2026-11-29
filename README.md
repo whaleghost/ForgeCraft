@@ -3,8 +3,7 @@
 基于 [NeoForge](https://neoforged.net/) 的 Minecraft 1.21.1 模组：中世纪晚期的边地工坊，金属会记住每一次锤击。
 
 - Mod ID：`forgecraft`
-- 主类：`com.forgecraft.ForgeCraft`
-- 代码版本：`0.2.0`
+- 主类：`com.forgecraft.ForgeCraft`（待重建）
 - 运行环境：Minecraft 1.21.1 / NeoForge 21.1.x / Java 21
 
 ## 文档
@@ -19,37 +18,28 @@
 
 ## 当前状态
 
-仓库中的代码是 v0.2.0，实现的是已废弃的旧玩法，仅作参考；后续按 [GAMEPLAY.md](docs/GAMEPLAY.md) 的新设计整体重构。旧版设计文档与任务清单（DESIGN v1.2、TASKS.md）见 git 历史。
+**代码实现已移除。** 原先的 v0.2.0 实现的是已废弃的旧玩法，已整体删除；仓库只保留 NeoForge/Gradle 脚手架（`build.gradle`、wrapper、CI、mod 元数据模板），供按 [GAMEPLAY.md](docs/GAMEPLAY.md) 的新设计重建。`gradle.properties` 的 `mod_version` 仍是 `0.2.0`，新实现开工时再定版本。旧实现见提交 `051bc8a` 及更早的历史；旧版设计文档与任务清单（DESIGN v1.2、TASKS.md）同样只在 git 历史里。
 
 ## 开发
 
 | 命令 | 说明 |
 | --- | --- |
 | `gradlew build` | 构建模组，产物在 `build/libs/` |
-| `gradlew logicTest` | 运行无外部依赖的逻辑自测 |
 | `gradlew runClient` | 启动客户端开发环境 |
 | `gradlew runServer` | 启动服务端开发环境（需要 `run/eula.txt`） |
 | `gradlew runData` | 运行数据生成器 |
 
 - Java 21，项目自带 Gradle Wrapper。
-- `tools/generate_textures.py` 可重新生成物品/方块/实体纹理（需要 Pillow）。
+- 现在没有源码，`gradlew build` 只打出一个空壳 jar；数据生成与逻辑自测任务随旧实现一起删除了。
+- `tools/generate_textures.py` 是旧实现用的纹理生成脚本（需要 Pillow），重建时大概率要重写。
 
 ## 目录
 
 ```text
-src/main/java/com/forgecraft/
-  core/       数据组件与规则表
-  forge/      锻造结算逻辑
-  block/      方块与方块实体
-  menu/       菜单与网络包
-  client/     界面与渲染
-  event/      游戏事件
-  entity/     实体
-  registry/   注册表
-  data/       数据包重载
-  item/       物品实现
-src/main/resources/            资源与数据包
-src/test/java/                 逻辑自测
 docs/                          设计文档
-tools/                         开发辅助脚本
+gradle/                        Gradle Wrapper
+src/main/templates/            mod 元数据模板（构建时展开到 build/）
+build.gradle                   构建脚本
+gradle.properties              版本与依赖参数
+tools/                         开发辅助脚本（旧实现遗留）
 ```

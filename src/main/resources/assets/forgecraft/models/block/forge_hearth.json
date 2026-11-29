@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/cube_bottom_top",
-  "textures": {
-    "top": "forgecraft:block/forge_hearth_top",
-    "bottom": "forgecraft:block/forge_hearth_side",
-    "side": "forgecraft:block/forge_hearth_side"
-  }
-}

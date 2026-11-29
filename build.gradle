@@ -80,30 +80,3 @@ neoForge.ideSyncTask generateModMetadata
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
-// The test source set needs the Minecraft/NeoForge classpath that ModDevGradle
-// attaches to the main source set.
-sourceSets {
-    test {
-        compileClasspath += sourceSets.main.compileClasspath
-        runtimeClasspath += sourceSets.main.runtimeClasspath
-    }
-}
-
-// Dependency-free logic self tests (JUnit is not available in the offline build
-// environment). Run with `gradlew logicTest`.
-tasks.register('logicTest', JavaExec) {
-    group = 'verification'
-    description = 'Runs the dependency-free ForgeCraft logic self tests.'
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'com.forgecraft.ForgeLogicTest'
-    dependsOn tasks.named('testClasses')
-}
-
-tasks.named('check') {
-    dependsOn tasks.named('logicTest')
-}
-
-// There is no JUnit on the offline classpath; the tests are plain Java mains.
-tasks.named('test') {
-    enabled = false
-}

@@ -1,8 +1,0 @@
-{
-  "tier": 8,
-  "cap": 9,
-  "heat_min": 50,
-  "heat_max": 70,
-  "heat_gain": 1.15,
-  "items": []
-}
