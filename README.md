@@ -11,15 +11,15 @@
 
 | 文档 | 内容 |
 | --- | --- |
-| [DESIGN.md](DESIGN.md) | 世界观与背景故事。唯一设定源，不写玩法。 |
-| [GAMEPLAY.md](GAMEPLAY.md) | 玩法总览与文件地图（v5.1）。 |
-| 玩法分册 | [工具](工具.md)、[材料](材料.md)、[锻打与强化](锻打与强化.md)、[势力](势力.md)、[商业系统](商业系统.md)、[结构](结构.md)、[引导流程](引导流程.md) |
+| [DESIGN.md](docs/DESIGN.md) | 世界观与背景故事。唯一设定源，不写玩法。 |
+| [GAMEPLAY.md](docs/GAMEPLAY.md) | 玩法总览与文件地图（v5.1）。 |
+| 玩法分册 | [工具](docs/工具.md)、[材料](docs/材料.md)、[锻打与强化](docs/锻打与强化.md)、[势力](docs/势力.md)、[商业系统](docs/商业系统.md)、[结构](docs/结构.md)、[引导流程](docs/引导流程.md) |
 
-写作约定：世界观与玩法分家。设定只进 DESIGN.md，机制只进 GAMEPLAY.md 及其分册。
+写作约定：世界观与玩法分家。设定只进 [DESIGN.md](docs/DESIGN.md)，机制只进 [GAMEPLAY.md](docs/GAMEPLAY.md) 及其分册。
 
 ## 当前状态
 
-仓库中的代码是 v0.2.0，实现的是已废弃的旧玩法，仅作参考；后续按 [GAMEPLAY.md](GAMEPLAY.md) 的新设计整体重构。旧版设计文档与任务清单（DESIGN v1.2、TASKS.md）见 git 历史。
+仓库中的代码是 v0.2.0，实现的是已废弃的旧玩法，仅作参考；后续按 [GAMEPLAY.md](docs/GAMEPLAY.md) 的新设计整体重构。旧版设计文档与任务清单（DESIGN v1.2、TASKS.md）见 git 历史。
 
 ## 开发
 
@@ -50,5 +50,6 @@ src/main/java/com/forgecraft/
   item/       物品实现
 src/main/resources/            资源与数据包
 src/test/java/                 逻辑自测
+docs/                          设计文档
 tools/                         开发辅助脚本
 ```
