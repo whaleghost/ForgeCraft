@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -98,6 +99,19 @@ public class BrickFurnaceBlock extends BaseEntityBlock {
     @Override
     protected MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof BrickFurnaceBlockEntity furnace ? furnace : null;
+    }
+
+    /**
+     * 拆炉：把燃料格里剩下的燃料倒在原地。
+     *
+     * <p>正烧的那一根在点火时已经预付，烧完就没了，拆炉也不会还；
+     * 掉的是格子里还没动的那一摞。走向原版 {@link Containers#dropContentsOnDestroy}，
+     * 方块实体还挂着（且实现了 {@code Container}）时才分发。
+     */
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        Containers.dropContentsOnDestroy(state, newState, level, pos);
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     /** 空手右键：开炉门。 */
