@@ -1,8 +1,10 @@
 package com.forgecraft;
 
 import com.forgecraft.recipe.VanillaRecipeBoundary;
+import com.forgecraft.registry.ModBlockEntities;
 import com.forgecraft.registry.ModBlocks;
 import com.forgecraft.registry.ModItems;
+import com.forgecraft.registry.ModMenus;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -12,8 +14,8 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 /**
  * ForgeCraft 主类。
  *
- * <p>这一版只做地基：注册方块与物品、把开局工具和石砧塞进原版工具栏。锻造、炉这些
- * 机制等玩法定稿后再往上叠。
+ * <p>这一版是锻造线的第一段地基：注册方块与物品，砖炉已经带炉膛、燃料与炉温界面；
+ * 鼓风、砧与锻打继续往上叠。
  */
 @Mod(ForgeCraft.MODID)
 public final class ForgeCraft {
@@ -22,6 +24,8 @@ public final class ForgeCraft {
     public ForgeCraft(IEventBus modBus) {
         ModBlocks.register(modBus);
         ModItems.register(modBus);
+        ModBlockEntities.register(modBus);
+        ModMenus.register(modBus);
         modBus.addListener(this::addCreativeTabItems);
 
         NeoForge.EVENT_BUS.addListener(VanillaRecipeBoundary::onServerStarted);

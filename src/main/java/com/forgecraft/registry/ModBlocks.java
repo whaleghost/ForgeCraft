@@ -41,7 +41,8 @@ public final class ModBlocks {
                     .mapColor(MapColor.COLOR_RED)
                     .requiresCorrectToolForDrops()
                     .strength(2.0F, 6.0F)
-                    .sound(SoundType.STONE));
+                    .sound(SoundType.STONE)
+                    .lightLevel(state -> state.getValue(BrickFurnaceBlock.STATE) == BrickFurnaceBlock.State.LIT ? 13 : 0));
 
     public static final DeferredItem<BlockItem> STONE_ANVIL_ITEM = ModItems.ITEMS.registerItem(
             "stone_anvil",
