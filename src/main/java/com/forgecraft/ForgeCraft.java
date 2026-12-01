@@ -34,6 +34,7 @@ public final class ForgeCraft {
         }
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(ModBlocks.STONE_ANVIL_ITEM.get());
+            event.accept(ModBlocks.BRICK_FURNACE_ITEM.get());
         }
     }
 }

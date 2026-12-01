@@ -1,0 +1,6 @@
+{
+  "parent": "forgecraft:block/brick_furnace_body",
+  "textures": {
+    "bed": "minecraft:block/bricks"
+  }
+}

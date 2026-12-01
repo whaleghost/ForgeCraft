@@ -1,6 +1,7 @@
 package com.forgecraft.registry;
 
 import com.forgecraft.ForgeCraft;
+import com.forgecraft.block.BrickFurnaceBlock;
 import com.forgecraft.block.StoneAnvilBlock;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -17,6 +18,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  *
  * <p>石砧是开局第一台砧（配方见 docs/配方.md §2.2：7 块圆石摆「工」字），
  * 只有一块平面，装不上砧具，出不了活器。
+ *
+ * <p>砖炉是唯一的炉（docs/配方.md §2.3：8 块红砖块围一圈）。它是单方块的坑状工位：
+ * 9 高砖沿、炉膛下沉，三种态只换炉底贴图，见 {@link BrickFurnaceBlock}。
  */
 public final class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ForgeCraft.MODID);
@@ -30,9 +34,23 @@ public final class ModBlocks {
                     .strength(2.5F, 6.0F)
                     .sound(SoundType.STONE));
 
+    public static final DeferredBlock<BrickFurnaceBlock> BRICK_FURNACE = BLOCKS.registerBlock(
+            "brick_furnace",
+            BrickFurnaceBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .requiresCorrectToolForDrops()
+                    .strength(2.0F, 6.0F)
+                    .sound(SoundType.STONE));
+
     public static final DeferredItem<BlockItem> STONE_ANVIL_ITEM = ModItems.ITEMS.registerItem(
             "stone_anvil",
             properties -> new BlockItem(STONE_ANVIL.get(), properties),
+            new Item.Properties());
+
+    public static final DeferredItem<BlockItem> BRICK_FURNACE_ITEM = ModItems.ITEMS.registerItem(
+            "brick_furnace",
+            properties -> new BlockItem(BRICK_FURNACE.get(), properties),
             new Item.Properties());
 
     private ModBlocks() {

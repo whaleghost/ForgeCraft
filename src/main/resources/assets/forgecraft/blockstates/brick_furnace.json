@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "state=empty": {
+      "model": "forgecraft:block/brick_furnace_empty"
+    },
+    "state=fueled": {
+      "model": "forgecraft:block/brick_furnace_fueled"
+    },
+    "state=lit": {
+      "model": "forgecraft:block/brick_furnace_lit"
+    }
+  }
+}
