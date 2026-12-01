@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "forgecraft:block/stone_anvil",
+      "y": 90
+    },
+    "facing=east": {
+      "model": "forgecraft:block/stone_anvil",
+      "y": 180
+    },
+    "facing=south": {
+      "model": "forgecraft:block/stone_anvil",
+      "y": 270
+    },
+    "facing=west": {
+      "model": "forgecraft:block/stone_anvil",
+      "y": 0
+    }
+  }
+}
