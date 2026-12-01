@@ -22,5 +22,15 @@
   "gui.forgecraft.fire_color.white": "白",
   "gui.forgecraft.fire_color.bright_white": "耀白",
   "message.forgecraft.brick_furnace.no_fuel": "炉里还没有燃料",
-  "message.forgecraft.brick_furnace.already_lit": "炉子已经烧着了"
+  "message.forgecraft.brick_furnace.already_lit": "炉子已经烧着了",
+  "container.forgecraft.anvil": "石砧",
+  "gui.forgecraft.anvil.no_type": "未定",
+  "gui.forgecraft.anvil.needs_forge_anvil": "要锻砧",
+  "gui.forgecraft.anvil.type.sword_blade": "剑刃",
+  "gui.forgecraft.anvil.type.axe_blade": "斧刃",
+  "gui.forgecraft.anvil.type.pick_head": "镐头",
+  "gui.forgecraft.anvil.type.hoe_head": "锄头",
+  "gui.forgecraft.anvil.type.shovel": "锹铲",
+  "gui.forgecraft.anvil.type.armor_plate": "甲片",
+  "gui.forgecraft.anvil.type.anvil_seat": "砧具座"
 }

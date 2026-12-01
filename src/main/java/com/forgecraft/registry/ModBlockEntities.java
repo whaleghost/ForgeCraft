@@ -2,6 +2,7 @@ package com.forgecraft.registry;
 
 import com.forgecraft.ForgeCraft;
 import com.forgecraft.block.BrickFurnaceBlockEntity;
+import com.forgecraft.block.StoneAnvilBlockEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
@@ -20,6 +21,11 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BrickFurnaceBlockEntity>> BRICK_FURNACE =
             BLOCK_ENTITIES.register("brick_furnace",
                     () -> BlockEntityType.Builder.of(BrickFurnaceBlockEntity::new, ModBlocks.BRICK_FURNACE.get()).build(null));
+
+    /** 石砧只存一格料/件和“打什么”，见 {@link StoneAnvilBlockEntity}。 */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StoneAnvilBlockEntity>> STONE_ANVIL =
+            BLOCK_ENTITIES.register("stone_anvil",
+                    () -> BlockEntityType.Builder.of(StoneAnvilBlockEntity::new, ModBlocks.STONE_ANVIL.get()).build(null));
 
     private ModBlockEntities() {
     }

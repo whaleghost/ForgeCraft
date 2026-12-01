@@ -19,6 +19,7 @@ public final class ForgeCraftClient {
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.BRICK_FURNACE.get(), BrickFurnaceScreen::new);
+        event.register(ModMenus.ANVIL.get(), AnvilScreen::new);
     }
 
     private ForgeCraftClient() {

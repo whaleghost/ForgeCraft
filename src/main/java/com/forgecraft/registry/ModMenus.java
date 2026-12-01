@@ -1,6 +1,7 @@
 package com.forgecraft.registry;
 
 import com.forgecraft.ForgeCraft;
+import com.forgecraft.menu.AnvilMenu;
 import com.forgecraft.menu.BrickFurnaceMenu;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
@@ -18,6 +19,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<BrickFurnaceMenu>> BRICK_FURNACE =
             MENUS.register("brick_furnace", () -> IMenuTypeExtension.create(BrickFurnaceMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<AnvilMenu>> ANVIL =
+            MENUS.register("anvil", () -> IMenuTypeExtension.create(AnvilMenu::new));
 
     private ModMenus() {
     }

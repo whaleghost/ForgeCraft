@@ -22,5 +22,15 @@
   "gui.forgecraft.fire_color.white": "White",
   "gui.forgecraft.fire_color.bright_white": "Bright white",
   "message.forgecraft.brick_furnace.no_fuel": "The furnace has no fuel.",
-  "message.forgecraft.brick_furnace.already_lit": "The furnace is already burning."
+  "message.forgecraft.brick_furnace.already_lit": "The furnace is already burning.",
+  "container.forgecraft.anvil": "Stone Anvil",
+  "gui.forgecraft.anvil.no_type": "No piece set",
+  "gui.forgecraft.anvil.needs_forge_anvil": "Needs a forged anvil",
+  "gui.forgecraft.anvil.type.sword_blade": "Sword blade",
+  "gui.forgecraft.anvil.type.axe_blade": "Axe blade",
+  "gui.forgecraft.anvil.type.pick_head": "Pick head",
+  "gui.forgecraft.anvil.type.hoe_head": "Hoe head",
+  "gui.forgecraft.anvil.type.shovel": "Shovel blade",
+  "gui.forgecraft.anvil.type.armor_plate": "Armour plate",
+  "gui.forgecraft.anvil.type.anvil_seat": "Anvil seat"
 }

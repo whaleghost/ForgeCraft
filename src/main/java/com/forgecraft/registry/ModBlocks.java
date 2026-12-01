@@ -17,7 +17,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * 方块注册表。
  *
  * <p>石砧是开局第一台砧（配方见 docs/配方.md §2.2：7 块圆石摆「工」字），
- * 只有一块平面，装不上砧具，出不了活器。
+ * 一块平面：平打得出短兵刃、工具与砧具座；甲胄要砧具，归锻砧。
  *
  * <p>砖炉是唯一的炉（docs/配方.md §2.3：8 块红砖块围一圈）。它是单方块的坑状工位：
  * 9 高砖沿、炉膛下沉，三种态只换炉底贴图，见 {@link BrickFurnaceBlock}。
