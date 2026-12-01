@@ -1,9 +1,11 @@
 package com.forgecraft;
 
+import com.forgecraft.recipe.VanillaRecipeBoundary;
 import com.forgecraft.registry.ModItems;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 
 /**
@@ -19,6 +21,9 @@ public final class ForgeCraft {
     public ForgeCraft(IEventBus modBus) {
         ModItems.register(modBus);
         modBus.addListener(this::addCreativeTabItems);
+
+        NeoForge.EVENT_BUS.addListener(VanillaRecipeBoundary::onServerStarted);
+        NeoForge.EVENT_BUS.addListener(VanillaRecipeBoundary::onDatapackSync);
     }
 
     private void addCreativeTabItems(BuildCreativeModeTabContentsEvent event) {
