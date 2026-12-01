@@ -39,6 +39,10 @@ run/
 repo/
 !**/src/**/repo/
 
+### Python tools ###
+__pycache__/
+*.pyc
+
 ### AI Agents ###
 /AGENTS.md
 ### Runtime logs ###
