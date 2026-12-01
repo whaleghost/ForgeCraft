@@ -1,10 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Generate the brick furnace GUI textures and a design mock.
+"""Generate the brick furnace GUI texture and a design mock.
 
-Committed artifacts:
-  assets/forgecraft/textures/gui/brick_furnace.png           left furnace panel 176x150
-  assets/forgecraft/textures/gui/brick_furnace_backpack.png  right backpack panel 176x150
+Committed artifact:
+  assets/forgecraft/textures/gui/brick_furnace.png   176x220, furnace panel on top, backpack below
 The mock under build/mock/ embeds sample text and the vanilla coal icon; it is not shipped.
+
+Pixel layout kept in sync with BrickFurnaceScreen / BrickFurnaceMenu:
+  furnace panel   0..121    (no status strip: the bottom two text rows are gone)
+  backpack panel  122..219  (inventory label y=128, rows 140/158/176, hotbar 198)
+  fuel slot       (44, 76)  gauge fill 14..31 x 28..111  burn bar 66..161 x 97..101
 """
 
 import io
@@ -15,19 +19,27 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GUI_DIR = os.path.join(ROOT, "src", "main", "resources", "assets", "forgecraft", "textures", "gui")
-LEFT_TEXTURE = os.path.join(GUI_DIR, "brick_furnace.png")
-RIGHT_TEXTURE = os.path.join(GUI_DIR, "brick_furnace_backpack.png")
+TEXTURE = os.path.join(GUI_DIR, "brick_furnace.png")
 MOCK = os.path.join(ROOT, "build", "mock", "brick_furnace_gui_mock.png")
+
+PANEL_W = 176
+FURNACE_H = 122
+BACKPACK_H = 98
+IMAGE_H = FURNACE_H + BACKPACK_H
+
+INV_LABEL_Y = 128
+INV_ROWS = (140, 158, 176)
+HOTBAR_Y = 198
 
 INK = (16, 13, 10, 255)
 PANEL = (37, 31, 25, 255)
-PANEL_DARK = (29, 24, 19, 255)
 PANEL_LIGHT = (49, 41, 33, 255)
 BRASS_DARK = (86, 63, 30, 255)
 BRASS = (146, 109, 51, 255)
 BRASS_LIGHT = (198, 158, 82, 255)
 PARCHMENT = (232, 217, 184, 255)
 MUTED = (154, 138, 112, 255)
+LABEL = (154, 139, 114, 255)
 RECESS = (12, 10, 8, 255)
 GAUGE_BG = (8, 6, 5, 255)
 
@@ -88,33 +100,36 @@ def temperature_text_color(t):
     return (255, 255, 255, 255)
 
 
-def panel_base():
+def panel_base(height):
     img = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
-    rect(d, 0, 0, 176, 150, INK)
-    rect(d, 1, 1, 175, 149, BRASS_DARK)
-    rect(d, 2, 2, 174, 148, PANEL)
-    rect(d, 2, 2, 174, 21, PANEL_LIGHT)
-    rect(d, 3, 3, 173, 20, PANEL_LIGHT)
-    d.line([(2, 22), (173, 22)], fill=INK)
-    d.line([(3, 21), (172, 21)], fill=BRASS_DARK)
+    rect(d, 0, 0, PANEL_W, height, INK)
+    rect(d, 1, 1, PANEL_W - 1, height - 1, BRASS_DARK)
+    rect(d, 2, 2, PANEL_W - 2, height - 2, PANEL)
 
-    d.line([(2, 2), (173, 2)], fill=BRASS_LIGHT)
-    d.line([(2, 2), (2, 147)], fill=BRASS)
-    d.line([(3, 148), (173, 148)], fill=INK)
-    d.line([(173, 3), (173, 148)], fill=INK)
+    # top title strip
+    rect(d, 2, 2, PANEL_W - 2, 21, PANEL_LIGHT)
+    rect(d, 3, 3, PANEL_W - 3, 20, PANEL_LIGHT)
+    d.line([(2, 22), (PANEL_W - 3, 22)], fill=INK)
+    d.line([(3, 21), (PANEL_W - 4, 21)], fill=BRASS_DARK)
+
+    d.line([(2, 2), (PANEL_W - 3, 2)], fill=BRASS_LIGHT)
+    d.line([(2, 2), (2, height - 3)], fill=BRASS)
+    d.line([(3, height - 2), (PANEL_W - 3, height - 2)], fill=INK)
+    d.line([(PANEL_W - 3, 3), (PANEL_W - 3, height - 2)], fill=INK)
     return img, d
 
 
-def build_left_texture():
-    img, d = panel_base()
+def build_texture():
+    img, d = panel_base(IMAGE_H)
 
-    grain = [(4, 24, 4, 147), (40, 24, 40, 147), (170, 24, 170, 147)]
+    grain = [(4, 24, 4, 119), (40, 24, 40, 119), (170, 24, 170, 119)]
     for x0, y0, x1, y1 in grain:
         d.line([(x0, y0), (x1, y1)], fill=(44, 37, 29, 255))
 
-    for (rx, ry) in ((5, 5), (168, 5), (5, 142), (168, 142)):
+    # only the top corners still carry studs: the lower edge now continues into the backpack
+    for (rx, ry) in ((5, 5), (168, 5)):
         rect(d, rx - 1, ry - 1, rx + 3, ry + 3, INK)
         rect(d, rx, ry, rx + 2, ry + 2, BRASS)
         d.point((rx, ry), fill=BRASS_LIGHT)
@@ -147,57 +162,25 @@ def build_left_texture():
     d.line([(44, 76), (59, 76)], fill=(30, 24, 19, 255))
     d.line([(44, 76), (44, 91)], fill=(30, 24, 19, 255))
 
-    # fuel bar recess
-    rect(d, 65, 95, 164, 104, INK)
-    rect(d, 65, 96, 163, 103, BRASS_DARK)
-    rect(d, 66, 97, 162, 102, RECESS)
+    # burn-remaining bar recess: the only fuel readout left besides the base temperature
+    rect(d, 64, 94, 165, 105, INK)
+    rect(d, 65, 95, 164, 104, BRASS_DARK)
+    rect(d, 66, 96, 163, 103, RECESS)
 
-    # status divider and darker lower strip
-    d.line([(10, 117), (166, 117)], fill=BRASS_DARK)
-    d.line([(10, 118), (166, 118)], fill=INK)
-    rect(d, 3, 119, 173, 148, (33, 28, 22, 255))
+    # seam between the furnace door and the backpack page
+    d.line([(3, 120), (172, 120)], fill=BRASS_DARK)
+    d.line([(3, 121), (172, 121)], fill=INK)
 
-    # flame stamp
-    flame = [
-        (0, -3, (120, 44, 22, 255)),
-        (-1, -2, (190, 78, 30, 255)), (0, -2, (220, 112, 42, 255)), (1, -2, (160, 56, 24, 255)),
-        (-2, -1, (210, 96, 34, 255)), (-1, -1, (255, 170, 62, 255)), (0, -1, (255, 204, 96, 255)),
-        (1, -1, (224, 112, 40, 255)), (2, -1, (150, 50, 22, 255)),
-        (-2, 0, (160, 56, 24, 255)), (-1, 0, (236, 138, 48, 255)), (0, 0, (255, 196, 82, 255)),
-        (1, 0, (236, 138, 48, 255)), (2, 0, (160, 56, 24, 255)),
-        (-1, 1, (120, 44, 22, 255)), (0, 1, (180, 72, 28, 255)), (1, 1, (120, 44, 22, 255)),
-    ]
-    for (fx, fy, color) in flame:
-        d.point((158 + fx, 136 + fy), fill=color)
+    # backpack slot grid; no baked title, the label is drawn by the screen
+    for row, sy in enumerate(INV_ROWS):
+        for column in range(9):
+            slot_frame(d, 8 + column * 18, sy)
+    for column in range(9):
+        slot_frame(d, 8 + column * 18, HOTBAR_Y)
 
     os.makedirs(GUI_DIR, exist_ok=True)
-    img.save(LEFT_TEXTURE)
-    return img
-
-
-def build_right_texture():
-    img, d = panel_base()
-
-    # backpack title strip and inventory label area are dynamic; only the slot grid is baked in
-    for row in range(3):
-        for column in range(9):
-            slot_frame(d, 8 + column * 18, 38 + row * 18)
-    for column in range(9):
-        slot_frame(d, 8 + column * 18, 96)
-
-    # lower hint strip
-    d.line([(10, 118), (166, 118)], fill=BRASS_DARK)
-    d.line([(10, 119), (166, 119)], fill=INK)
-    rect(d, 3, 120, 173, 148, (33, 28, 22, 255))
-
-    # little brass corner studs on this half
-    for (rx, ry) in ((5, 5), (168, 5)):
-        rect(d, rx - 1, ry - 1, rx + 3, ry + 3, INK)
-        rect(d, rx, ry, rx + 2, ry + 2, BRASS)
-        d.point((rx, ry), fill=BRASS_LIGHT)
-
-    img.save(RIGHT_TEXTURE)
-    return img
+    img.save(TEXTURE)
+    return img.crop((0, 0, PANEL_W, IMAGE_H))
 
 
 def font(size, bold=False):
@@ -229,101 +212,122 @@ def vanilla_icon():
         return icon
 
 
-def build_mock(left, right):
-    temperature = 860
-    target = 900
-    burn = 960
-    burn_total = 1600
-
-    panel = Image.new("RGBA", (352, 150), (0, 0, 0, 0))
-    panel.paste(left, (0, 0))
-    panel.paste(right, (176, 0))
-    d = ImageDraw.Draw(panel)
-
+def draw_gauge(d, temperature, target):
     gx, gy, gw, gh = 14, 28, 18, 84
     fill = round(temperature / 1700 * gh)
     for i in range(fill):
         row_t = round((i + 0.5) / gh * 1700)
         d.rectangle([gx, gy + gh - 1 - i, gx + gw - 1, gy + gh - i], fill=gauge_color(row_t))
-    marker_y = gy + gh - fill
-    d.line([(gx, marker_y), (gx + gw - 1, marker_y)], fill=(255, 242, 200, 255))
-    d.rectangle([gx + gw, marker_y - 1, gx + gw + 1, marker_y + 1], fill=(248, 231, 192, 255))
 
-    target_y = gy + gh - round(target / 1700 * gh)
-    d.line([(gx, target_y), (gx + gw - 1, target_y)], fill=(185, 140, 70, 255))
-    d.line([(gx - 2, target_y), (gx - 1, target_y)], fill=(217, 180, 102, 255))
+    if target > 0:
+        target_y = gy + gh - round(target / 1700 * gh)
+        d.line([(gx, target_y), (gx + gw - 1, target_y)], fill=(185, 140, 70, 255))
+        d.line([(gx - 2, target_y), (gx - 1, target_y)], fill=(217, 180, 102, 255))
 
     for tick in (500, 900, 1200):
         ty = gy + gh - round(tick / 1700 * gh)
         d.line([(gx + gw - 3, ty), (gx + gw - 1, ty)], fill=(107, 90, 64, 255))
 
+    if fill > 0:
+        marker_y = gy + gh - fill
+        d.line([(gx, marker_y), (gx + gw - 1, marker_y)], fill=(255, 242, 200, 255))
+        d.rectangle([gx + gw, marker_y - 1, gx + gw + 1, marker_y + 1], fill=(248, 231, 192, 255))
+
+
+def draw_burn_bar(d, burn, burn_total):
+    if burn <= 0 or burn_total <= 0:
+        return
     bar_x, bar_y, bar_w, bar_h = 66, 97, 96, 5
-    bar_fill = round(burn / burn_total * bar_w)
+    bar_fill = max(1, round(burn / burn_total * bar_w))
     d.rectangle([bar_x, bar_y, bar_x + bar_fill - 1, bar_y + bar_h - 1], fill=(224, 122, 42, 255))
     d.line([(bar_x, bar_y), (bar_x + bar_fill - 1, bar_y)], fill=(255, 196, 106, 255))
 
-    scale = 2
-    pw, ph = 352 * scale, 150 * scale
-    panel3 = panel.resize((pw, ph), Image.NEAREST)
 
-    margin_x, header_h, footer_h = 30, 78, 38
-    canvas = Image.new("RGB", (pw + margin_x * 2, header_h + ph + footer_h), (24, 24, 28))
+def build_mock(panel):
+    scale = 3
+    pw, ph = PANEL_W * scale, IMAGE_H * scale
+
+    margin_x, header_h, footer_h, gap = 36, 96, 66, 28
+    canvas_w = margin_x * 2 + pw * 2 + gap
+    canvas = Image.new("RGB", (canvas_w, header_h + ph + footer_h), (24, 24, 28))
     draw = ImageDraw.Draw(canvas)
-    draw.text((margin_x, 16), "砖炉 · 交互界面", font=font(28, True), fill=(240, 236, 226))
-    draw.text((margin_x, 52), "左：炉温 / 燃料 / 状态　右：背包与燃料格（352×150）", font=font(17), fill=(166, 160, 150))
-    canvas.paste(panel3, (margin_x, header_h))
-    draw.rectangle([margin_x - 1, header_h - 1, margin_x + pw, header_h + ph], outline=(68, 60, 48))
+    draw.text((margin_x, 16), "砖炉 · 交互界面", font=font(30, True), fill=(240, 236, 226))
+    draw.text((margin_x, 54),
+              "上：炉门（炉温 / 底温 / 状态）　下：背包　176×220",
+              font=font(18), fill=(166, 160, 150))
 
-    def p(x, y):
-        return margin_x + x * scale, header_h + y * scale
+    def p(x, y, ox=0):
+        return margin_x + ox + x * scale, header_h + y * scale
 
-    def text(x, y, s, f, color):
-        draw.text(p(x, y - 1), s, font=f, fill=color)
+    def text(x, y, s, f, color, ox=0):
+        draw.text((p(x, y - 1, ox)[0], p(x, y - 1, ox)[1]), s, font=f, fill=color)
 
-    f_title = font(18, True)
-    f_status = font(16, True)
-    f_label = font(15)
-    f_value = font(21, True)
-    f_small = font(14)
+    def drawing(ox):
+        canvas.paste(panel3, (margin_x + ox, header_h), panel3)
+        draw.rectangle([margin_x + ox - 1, header_h - 1, margin_x + ox + pw, header_h + ph],
+                       outline=(68, 60, 48))
 
-    text(10, 6, "砖炉", f_title, PARCHMENT)
-    status = "燃烧中"
-    sw = draw.textlength(status, font=f_status)
-    draw.text((p(136, 7)[0] - sw / 2, p(136, 7)[1]), status, font=f_status, fill=(255, 154, 60))
-    draw.rectangle([*p(108, 9), *p(111, 12)], fill=(255, 154, 60))
+    f_title = font(27, True)
+    f_status = font(24, True)
+    f_label = font(21)
+    f_value = font(30, True)
+    f_small = font(21)
 
-    text(44, 24, "炉温", f_label, MUTED)
-    text(44, 33, "860 °C", f_value, temperature_text_color(temperature))
-    text(44, 46, "火色 橙红", f_small, (185, 154, 98))
+    # left: burning, right: cold and empty
+    states = [
+        dict(ox=0, temperature=860, target=900, fuel_heat=900, lit=True,
+             status="燃烧中", status_color=(255, 154, 60), fire="火色 橙红",
+             burn=960, burn_total=1600),
+        dict(ox=pw + gap, temperature=20, target=0, fuel_heat=0, lit=False,
+             status="空炉", status_color=(138, 138, 138), fire="火色 冷",
+             burn=0, burn_total=0),
+    ]
 
-    text(44, 64, "燃料", f_label, MUTED)
-    icon = vanilla_icon().resize((16 * scale, 16 * scale), Image.NEAREST)
-    canvas.paste(icon, p(44, 76), icon)
+    for st in states:
+        ox = st["ox"]
+        # bake the state into a 1:1 panel first, then scale the whole thing
+        state_panel = panel.copy()
+        sd = ImageDraw.Draw(state_panel)
+        draw_gauge(sd, st["temperature"], st["target"])
+        draw_burn_bar(sd, st["burn"], st["burn_total"])
+        if st["fuel_heat"] > 0:
+            state_panel.alpha_composite(vanilla_icon(), (44, 76))
+        panel3 = state_panel.resize((pw, ph), Image.NEAREST)
+        drawing(ox)
 
-    text(66, 76, "炉内 煤炭 ×2", f_small, PARCHMENT)
-    text(66, 87, "本根 900 °C", f_small, (185, 154, 98))
-    text(66, 105, "剩 0:48 / 1:20", f_small, MUTED)
+        text(10, 6, "砖炉", f_title, PARCHMENT, ox)
+        sw = draw.textlength(st["status"], font=f_status)
+        draw.text((p(136, 7, ox)[0] - sw / 2, p(136, 7, ox)[1]), st["status"],
+                  font=f_status, fill=st["status_color"])
+        draw.rectangle([*p(108, 9, ox), *p(111, 12, ox)], fill=st["status_color"])
 
-    text(14, 121, "状态", f_small, MUTED)
-    text(38, 121, "火正旺，随时可以开锤", f_small, (255, 154, 60))
-    text(14, 136, "燃料格装料 · 打火石点火", f_small, (111, 98, 80))
+        text(44, 24, "炉温", f_label, MUTED, ox)
+        text(44, 33, "%d °C" % st["temperature"], f_value,
+             temperature_text_color(st["temperature"]), ox)
+        text(44, 46, st["fire"], f_small, (185, 154, 98), ox)
 
-    text(184, 6, "背包", f_title, PARCHMENT)
-    text(184, 24, "物品栏", f_label, MUTED)
-    text(184, 124, "燃料格在左边", f_small, (111, 98, 80))
+        text(44, 64, "燃料", f_label, MUTED, ox)
+        if st["fuel_heat"] > 0:
+            text(66, 80, "底温 %d °C" % st["fuel_heat"], f_small,
+                 temperature_text_color(st["fuel_heat"]) if st["lit"] else (185, 154, 98), ox)
+        else:
+            text(66, 80, "底温 —", f_small, MUTED, ox)
 
-    draw.text((margin_x, header_h + ph + 12),
-              "炉温尺固定 0–1700；金线底温，白线当前温度。燃料预付：点火先扣一根。",
-              font=font(15), fill=(150, 144, 134))
+        # 底部的状态行与操作提示已撤，炉门到进度条下方就收口
+        text(8, INV_LABEL_Y, "物品栏", f_label, LABEL, ox)
+
+    draw.text((margin_x, header_h + ph + 14),
+              "炉温尺固定 0–1700；金线底温，白线当前温度。燃料块只留底温与燃烧进度条。",
+              font=font(17), fill=(150, 144, 134))
+    draw.text((margin_x, header_h + ph + 36),
+              "上下结构：炉门在上、背包在下；底部状态行与操作提示已撤，炉门收到 122 高。",
+              font=font(17), fill=(150, 144, 134))
 
     os.makedirs(os.path.dirname(MOCK), exist_ok=True)
     canvas.save(MOCK)
-    print(LEFT_TEXTURE)
-    print(RIGHT_TEXTURE)
+    print(TEXTURE)
     print(MOCK)
 
 
 if __name__ == "__main__":
-    left = build_left_texture()
-    right = build_right_texture()
-    build_mock(left, right)
+    build_mock(build_texture())

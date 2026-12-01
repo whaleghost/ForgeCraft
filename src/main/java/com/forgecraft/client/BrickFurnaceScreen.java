@@ -8,26 +8,26 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.ItemStack;
 
 import java.util.Locale;
 
 /**
- * 砖炉的炉门：左边一根火温尺，右边三块读数——炉温、燃料、状态；
- * 炉门右侧再接一页背包，方便把燃料拖进燃料格。
+ * 砖炉的炉门：上半是炉温尺与读数，下半是背包。
  *
- * <p>尺子是固定 0–1700，不随料换；煤的底温在尺上画一道金线，当前温度画到哪，
- * 一眼能看出离底温还有多远。燃料格可放可取，点火用打火石；燃料在点火时预付。
+ * <p>燃料块只留“底温”这一个读数，燃烧剩余时间只看进度条；燃料名、剩几分几秒
+ * 这类描述一律不画。炉门底部也不再写状态行与操作提示。
+ * 尺子是固定 0–1700，不随料换；煤的底温在尺上画一道金线，
+ * 当前温度画到哪，一眼能看出离底温还有多远。
+ *
+ * <p>燃料格可放可取，点火用打火石；燃料在点火时预付。
  */
 public class BrickFurnaceScreen extends AbstractContainerScreen<BrickFurnaceMenu> {
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath("forgecraft", "textures/gui/brick_furnace.png");
-    private static final ResourceLocation BACKPACK_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("forgecraft", "textures/gui/brick_furnace_backpack.png");
 
-    private static final int IMAGE_WIDTH = 352;
-    private static final int IMAGE_HEIGHT = 150;
-    private static final int PANEL_WIDTH = 176;
+    /** 上半炉门 122，下半背包 98；炉门底部不再有状态行与操作提示。 */
+    private static final int IMAGE_WIDTH = 176;
+    private static final int IMAGE_HEIGHT = 220;
 
     /** 炉温尺的内框。 */
     private static final int GAUGE_X = 14;
@@ -35,7 +35,11 @@ public class BrickFurnaceScreen extends AbstractContainerScreen<BrickFurnaceMenu
     private static final int GAUGE_WIDTH = 18;
     private static final int GAUGE_HEIGHT = 84;
 
-    /** 燃料条。 */
+    /** 底温读数，和燃料格垂直居中。 */
+    private static final int FUEL_HEAT_X = 66;
+    private static final int FUEL_HEAT_Y = 80;
+
+    /** 燃烧进度条：框画在贴图里，烧着时按这一根的剩余时间填。 */
     private static final int BAR_X = 66;
     private static final int BAR_Y = 97;
     private static final int BAR_WIDTH = 96;
@@ -44,7 +48,8 @@ public class BrickFurnaceScreen extends AbstractContainerScreen<BrickFurnaceMenu
     private static final int LABEL_COLOR = 0xFF9A8B72;
     private static final int MUTED_COLOR = 0xFF8A7A64;
     private static final int PARCHMENT_COLOR = 0xFFE8D9B8;
-    private static final int HINT_COLOR = 0xFF7E705C;
+    /** 没点火时底温只是预告，压暗一点。 */
+    private static final int FUEL_HEAT_IDLE_COLOR = 0xFFB99A62;
 
     public BrickFurnaceScreen(BrickFurnaceMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -52,16 +57,24 @@ public class BrickFurnaceScreen extends AbstractContainerScreen<BrickFurnaceMenu
         this.imageHeight = IMAGE_HEIGHT;
         this.titleLabelX = 10;
         this.titleLabelY = 6;
-        this.inventoryLabelX = -1000;
-        this.inventoryLabelY = -1000;
+    }
+
+    /**
+     * 1.21 的 {@link AbstractContainerScreen} 不再自己画槽位提示，
+     * 原版每个容器界面都在 render 末尾补一句 {@code renderTooltip}，这里照做；
+     * 少了这一句，鼠标悬停在燃料或背包物品上就不会出物品信息。
+     */
+    @Override
+    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
+        this.renderTooltip(guiGraphics, mouseX, mouseY);
     }
 
     @Override
     protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
         int x = this.leftPos;
         int y = this.topPos;
-        guiGraphics.blit(TEXTURE, x, y, 0, 0, PANEL_WIDTH, this.imageHeight);
-        guiGraphics.blit(BACKPACK_TEXTURE, x + PANEL_WIDTH, y, 0, 0, PANEL_WIDTH, this.imageHeight);
+        guiGraphics.blit(TEXTURE, x, y, 0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
 
         int temperature = this.menu.getTemperature();
         int target = this.menu.getTargetTemperature();
@@ -102,7 +115,7 @@ public class BrickFurnaceScreen extends AbstractContainerScreen<BrickFurnaceMenu
             guiGraphics.fill(x + GAUGE_X + GAUGE_WIDTH, markerY - 1, x + GAUGE_X + GAUGE_WIDTH + 2, markerY + 2, 0xFFF8E7C0);
         }
 
-        // 燃料条：只在正烧着时填，余量按这一根的燃烧时间算。
+        // 燃烧进度条：只在正烧着时填，余量按这一根的燃烧时间算，不再配时间文字。
         int burn = this.menu.getBurnTime();
         int burnTotal = this.menu.getBurnTimeTotal();
         if (burn > 0 && burnTotal > 0) {
@@ -134,68 +147,26 @@ public class BrickFurnaceScreen extends AbstractContainerScreen<BrickFurnaceMenu
                         Component.translatable("gui.forgecraft.fire_color." + fireColorKey(temperature)).getString()),
                 44, 46, 0xFFB99A62, false);
 
-        // 燃料
+        // 燃料：正烧那一根的底温；没点火时是下一根的底温，炉里没料就画个短横。
         guiGraphics.drawString(this.font, Component.translatable("gui.forgecraft.brick_furnace.fuel"),
                 44, 64, LABEL_COLOR, false);
-        ItemStack fuel = this.menu.getFuelStack();
-        boolean lit = this.menu.isLit();
         int fuelHeat = this.menu.getFuelHeat();
-        int burn = this.menu.getBurnTime();
-        int burnTotal = this.menu.getBurnTimeTotal();
-
-        if (fuel.isEmpty() && !lit) {
-            guiGraphics.drawString(this.font, Component.translatable("gui.forgecraft.brick_furnace.no_fuel"),
-                    66, 76, MUTED_COLOR, false);
-            guiGraphics.drawString(this.font, Component.translatable("gui.forgecraft.brick_furnace.no_heat"),
-                    66, 87, MUTED_COLOR, false);
-            guiGraphics.drawString(this.font, "—", 66, 105, MUTED_COLOR, false);
-        } else {
-            if (fuel.isEmpty()) {
-                guiGraphics.drawString(this.font,
-                        Component.translatable("gui.forgecraft.brick_furnace.last_fuel"),
-                        66, 76, 0xFFFFB24A, false);
-            } else {
-                String fuelLine = lit
-                        ? Component.translatable("gui.forgecraft.brick_furnace.stored_fuel",
-                                fuel.getHoverName().getString(), fuel.getCount()).getString()
-                        : fuel.getHoverName().getString() + " ×" + fuel.getCount();
-                guiGraphics.drawString(this.font, fuelLine, 66, 76, PARCHMENT_COLOR, false);
-            }
-
+        if (fuelHeat > 0) {
+            boolean lit = this.menu.isLit();
             guiGraphics.drawString(this.font,
-                    Component.translatable(lit
-                                    ? "gui.forgecraft.brick_furnace.heat_current"
-                                    : "gui.forgecraft.brick_furnace.heat",
-                            fuelHeat),
-                    66, 87, 0xFFB99A62, false);
-
-            String timeText;
-            if (lit && burnTotal > 0) {
-                timeText = Component.translatable("gui.forgecraft.brick_furnace.burning",
-                        formatTime(burn), formatTime(burnTotal)).getString();
-            } else if (burnTotal > 0) {
-                timeText = Component.translatable("gui.forgecraft.brick_furnace.ready", formatTime(burnTotal)).getString();
-            } else {
-                timeText = "—";
-            }
-            guiGraphics.drawString(this.font, timeText, 66, 105, LABEL_COLOR, false);
+                    Component.translatable("gui.forgecraft.brick_furnace.heat", fuelHeat),
+                    FUEL_HEAT_X, FUEL_HEAT_Y,
+                    lit ? temperatureTextColor(fuelHeat) : FUEL_HEAT_IDLE_COLOR, false);
+        } else {
+            guiGraphics.drawString(this.font,
+                    Component.translatable("gui.forgecraft.brick_furnace.no_heat"),
+                    FUEL_HEAT_X, FUEL_HEAT_Y, MUTED_COLOR, false);
         }
 
-        // 状态一句话与操作提示
-        guiGraphics.drawString(this.font, Component.translatable("gui.forgecraft.brick_furnace.status_label"),
-                14, 121, LABEL_COLOR, false);
-        guiGraphics.drawString(this.font,
-                Component.translatable("gui.forgecraft.brick_furnace.line." + statusKey),
-                38, 121, statusColor, false);
-        guiGraphics.drawString(this.font, Component.translatable("gui.forgecraft.brick_furnace.hint"),
-                14, 136, HINT_COLOR, false);
-
-        // 右侧背包
-        guiGraphics.drawString(this.font, Component.translatable("gui.forgecraft.brick_furnace.backpack"),
-                184, 6, PARCHMENT_COLOR, false);
-        guiGraphics.drawString(this.font, this.playerInventoryTitle, 184, 24, LABEL_COLOR, false);
-        guiGraphics.drawString(this.font, Component.translatable("gui.forgecraft.brick_furnace.backpack_hint"),
-                184, 124, HINT_COLOR, false);
+        // 炉门底部不再写状态行与操作提示；状态只看顶栏那颗铆钉和状态词。
+        // 背包区只画原版“物品栏”标题，不再另写“背包”两个字。
+        guiGraphics.drawString(this.font, this.playerInventoryTitle,
+                BrickFurnaceMenu.INVENTORY_X, BrickFurnaceMenu.INVENTORY_LABEL_Y, LABEL_COLOR, false);
     }
 
     private static String statusKey(int status) {
@@ -301,10 +272,5 @@ public class BrickFurnaceScreen extends AbstractContainerScreen<BrickFurnaceMenu
             return 0xFFFFF0C0;
         }
         return 0xFFFFFFFF;
-    }
-
-    private static String formatTime(int ticks) {
-        int seconds = Math.max(0, ticks) / 20;
-        return String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 }

@@ -19,12 +19,18 @@ import net.minecraft.world.item.ItemStack;
 /**
  * 砖炉的炉门。
  *
- * <p>只有一个“看得见、拿不走”的燃料展示槽：燃料在世界里右键装，界面里只负责显示。
+ * <p>只有一个燃料格：界面里能放能取，只收烧得着的东西。
  * 温度、燃烧进度、状态都走 {@link ContainerData}，每 tick 由服务端推给客户端。
  */
 public class BrickFurnaceMenu extends AbstractContainerMenu {
     private final ContainerData data;
     private final ContainerLevelAccess access;
+
+    /** 背包区：三行主背包与快捷栏的槽位左上角，以及“物品栏”标题的位置。 */
+    public static final int INVENTORY_X = 8;
+    public static final int INVENTORY_ROW_Y = 140;
+    public static final int HOTBAR_Y = 198;
+    public static final int INVENTORY_LABEL_Y = 128;
 
     /** 服务端：数据直接读炉子，槽位也挂在炉子上。 */
     public BrickFurnaceMenu(int containerId, Inventory playerInventory, BrickFurnaceBlockEntity furnace) {
@@ -51,14 +57,15 @@ public class BrickFurnaceMenu extends AbstractContainerMenu {
             }
         });
 
-        // 玩家背包：三行主背包 + 一行快捷栏，和原版箱子一样。
+        // 玩家背包接在炉门下面：三行主背包 + 一行快捷栏。
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
-                this.addSlot(new Slot(playerInventory, column + row * 9 + 9, 184 + column * 18, 38 + row * 18));
+                this.addSlot(new Slot(playerInventory, column + row * 9 + 9,
+                        INVENTORY_X + column * 18, INVENTORY_ROW_Y + row * 18));
             }
         }
         for (int column = 0; column < 9; column++) {
-            this.addSlot(new Slot(playerInventory, column, 184 + column * 18, 96));
+            this.addSlot(new Slot(playerInventory, column, INVENTORY_X + column * 18, HOTBAR_Y));
         }
 
         this.addDataSlots(data);
