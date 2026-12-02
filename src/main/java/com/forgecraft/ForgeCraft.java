@@ -40,6 +40,7 @@ public final class ForgeCraft {
             event.accept(ModBlocks.STONE_ANVIL_ITEM.get());
             event.accept(ModBlocks.BRICK_FURNACE_ITEM.get());
             event.accept(ModBlocks.QUENCHING_TROUGH_ITEM.get());
+            event.accept(ModBlocks.HAND_DRUM_ITEM.get());
         }
     }
 }

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "forgecraft:block/hand_drum"
+    },
+    "facing=east": {
+      "model": "forgecraft:block/hand_drum",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "forgecraft:block/hand_drum",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "forgecraft:block/hand_drum",
+      "y": 270
+    }
+  }
+}

@@ -33,5 +33,6 @@
   "gui.forgecraft.anvil.type.shovel": "锹铲",
   "gui.forgecraft.anvil.type.armor_plate": "甲片",
   "gui.forgecraft.anvil.type.anvil_seat": "砧具座",
-  "block.forgecraft.quenching_trough": "淬火槽"
+  "block.forgecraft.quenching_trough": "淬火槽",
+  "block.forgecraft.hand_drum": "手鼓"
 }
