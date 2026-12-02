@@ -22,7 +22,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * 淬火槽：一个石砌的矮槽，装水用（docs/结构.md §1 自建工坊那一栏）。
+ * 淬火槽：一个石砌的矮槽，装水用（docs/工具.md §3 三级工坊）。
  *
  * <p>这一版只有“有没有水”一个态，没有容量、没有次数：舀一桶水倒进去就永久是满的，
  * 空桶右键把那桶水舀回来（后期换别的淬火介质就从这里接）。水不耗、不降温、不参与淬火，

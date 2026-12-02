@@ -35,7 +35,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * 砖炉：单方块、坑状、贴地砌（见 docs/结构.md §1）。
+ * 砖炉：单方块、坑状、贴地砌（见 docs/工具.md §3）。
  *
  * <p>造型是一圈砖沿围住下沉的炉膛，炉底那块既是炭床也是炉底：
  * 同一个几何，三种态只换炉底贴图——裸砖底（没料）、炭（有料未点）、火（烧着）。
