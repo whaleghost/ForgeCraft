@@ -1,0 +1,17 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "forgecraft:block/quenching_trough_body"
+      }
+    },
+    {
+      "when": {
+        "filled": "true"
+      },
+      "apply": {
+        "model": "forgecraft:block/quenching_trough_water"
+      }
+    }
+  ]
+}

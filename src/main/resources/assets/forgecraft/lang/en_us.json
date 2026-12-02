@@ -32,5 +32,6 @@
   "gui.forgecraft.anvil.type.hoe_head": "Hoe head",
   "gui.forgecraft.anvil.type.shovel": "Shovel blade",
   "gui.forgecraft.anvil.type.armor_plate": "Armour plate",
-  "gui.forgecraft.anvil.type.anvil_seat": "Anvil seat"
+  "gui.forgecraft.anvil.type.anvil_seat": "Anvil seat",
+  "block.forgecraft.quenching_trough": "Quenching Trough"
 }

@@ -13,6 +13,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * 方块实体注册表。
  *
  * <p>砖炉的炉膛要存温度、燃料和燃烧进度，所以它不能再是纯方块。
+ *
+ * <p>淬火槽没有方块实体：它只有“有没有水”一个方块态，见 {@code QuenchingTroughBlock}。
  */
 public final class ModBlockEntities {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =

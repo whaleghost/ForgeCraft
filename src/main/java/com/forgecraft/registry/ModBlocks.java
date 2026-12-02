@@ -2,6 +2,7 @@ package com.forgecraft.registry;
 
 import com.forgecraft.ForgeCraft;
 import com.forgecraft.block.BrickFurnaceBlock;
+import com.forgecraft.block.QuenchingTroughBlock;
 import com.forgecraft.block.StoneAnvilBlock;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -21,6 +22,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  *
  * <p>砖炉是唯一的炉（docs/配方.md §2.3：8 块红砖块围一圈）。它是单方块的坑状工位：
  * 9 高砖沿、炉膛下沉，三种态只换炉底贴图，见 {@link BrickFurnaceBlock}。
+ *
+ * <p>淬火槽是自建工坊那一档的设施（docs/配方.md §2.7：5 块圆石摆「凵」字）。
+ * 它是一格矮槽，装水；这一版只管存水，见 {@link QuenchingTroughBlock}。
  */
 public final class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ForgeCraft.MODID);
@@ -44,6 +48,15 @@ public final class ModBlocks {
                     .sound(SoundType.STONE)
                     .lightLevel(state -> state.getValue(BrickFurnaceBlock.STATE) == BrickFurnaceBlock.State.LIT ? 13 : 0));
 
+    public static final DeferredBlock<QuenchingTroughBlock> QUENCHING_TROUGH = BLOCKS.registerBlock(
+            "quenching_trough",
+            QuenchingTroughBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .requiresCorrectToolForDrops()
+                    .strength(2.0F, 6.0F)
+                    .sound(SoundType.STONE));
+
     public static final DeferredItem<BlockItem> STONE_ANVIL_ITEM = ModItems.ITEMS.registerItem(
             "stone_anvil",
             properties -> new BlockItem(STONE_ANVIL.get(), properties),
@@ -52,6 +65,11 @@ public final class ModBlocks {
     public static final DeferredItem<BlockItem> BRICK_FURNACE_ITEM = ModItems.ITEMS.registerItem(
             "brick_furnace",
             properties -> new BlockItem(BRICK_FURNACE.get(), properties),
+            new Item.Properties());
+
+    public static final DeferredItem<BlockItem> QUENCHING_TROUGH_ITEM = ModItems.ITEMS.registerItem(
+            "quenching_trough",
+            properties -> new BlockItem(QUENCHING_TROUGH.get(), properties),
             new Item.Properties());
 
     private ModBlocks() {

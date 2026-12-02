@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "forgecraft:stone_anvil",
-    "forgecraft:brick_furnace"
+    "forgecraft:brick_furnace",
+    "forgecraft:quenching_trough"
   ]
 }

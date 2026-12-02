@@ -1,0 +1,21 @@
+{
+  "render_type": "minecraft:translucent",
+  "credit": "Made with Blockbench",
+  "textures": {
+    "particle": "minecraft:block/water_still",
+    "water": "minecraft:block/water_still"
+  },
+  "elements": [
+    {
+      "from": [2, 3, 2],
+      "to": [14, 8, 14],
+      "faces": {
+        "up": {
+          "uv": [0, 0, 12, 12],
+          "texture": "#water",
+          "tintindex": 1
+        }
+      }
+    }
+  ]
+}
