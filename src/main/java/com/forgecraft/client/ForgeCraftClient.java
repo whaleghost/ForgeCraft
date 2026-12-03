@@ -3,6 +3,7 @@ package com.forgecraft.client;
 import com.forgecraft.ForgeCraft;
 import com.forgecraft.forging.HeatState;
 import com.forgecraft.forging.StockHeat;
+import com.forgecraft.registry.ModBlockEntities;
 import com.forgecraft.registry.ModBlocks;
 import com.forgecraft.registry.ModMenus;
 import net.minecraft.client.Minecraft;
@@ -12,6 +13,7 @@ import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
@@ -28,6 +30,12 @@ public final class ForgeCraftClient {
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.BRICK_FURNACE.get(), BrickFurnaceScreen::new);
         event.register(ModMenus.ANVIL.get(), AnvilScreen::new);
+    }
+
+    /** 砖炉炉沿上那件回火件：只画表现，账在炉门的回火格里。 */
+    @SubscribeEvent
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(ModBlockEntities.BRICK_FURNACE.get(), BrickFurnaceRenderer::new);
     }
 
     /**

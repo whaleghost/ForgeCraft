@@ -14,8 +14,9 @@ import java.util.Locale;
 /**
  * 砖炉的炉门：上半是炉温尺与读数，下半是背包。
  *
- * <p>炉门里两格：料在左、燃料在右。燃料块只留“底温”这一个读数，燃烧剩余时间
- * 只看进度条；燃料名、剩几分几秒这类描述一律不画。料的火候不画在这里，看它的悬停。
+ * <p>炉门里三格：料在左、燃料在中、回火在右。燃料块只留“底温”这一个读数，
+ * 燃烧剩余时间只看进度条；燃料名、剩几分几秒这类描述一律不画。回火格只画一条
+ * 进度条与“待取”，火候词不画在这里。料的火候不画在这里，看它的悬停。
  * 炉门底部也不再写状态行与操作提示。
  * 尺子是固定 0–1700，不随料换；这一炉此刻能到的温度（燃料底温 + 鼓风）
  * 在尺上画一道金线，当前温度画到哪，一眼能看出还差多少。
@@ -36,20 +37,27 @@ public class BrickFurnaceScreen extends AbstractContainerScreen<BrickFurnaceMenu
     private static final int GAUGE_WIDTH = 18;
     private static final int GAUGE_HEIGHT = 84;
 
-    /** 两格的标签：料在左、燃料在右，跟着槽位走。 */
+    /** 三格的标签：料在左、燃料在中、回火在右，跟着槽位走。 */
     private static final int STOCK_LABEL_X = 44;
     private static final int FUEL_LABEL_X = 66;
+    private static final int TEMPER_LABEL_X = 88;
     private static final int SLOT_LABEL_Y = 64;
 
-    /** 底温读数，和燃料格垂直居中。 */
+    /** 底温读数：挪到燃烧条下面，给回火格让位。 */
     private static final int FUEL_HEAT_X = 90;
-    private static final int FUEL_HEAT_Y = 80;
+    private static final int FUEL_HEAT_Y = 106;
 
     /** 燃烧进度条：框画在贴图里，烧着时按这一根的剩余时间填。 */
     private static final int BAR_X = 68;
     private static final int BAR_Y = 97;
     private static final int BAR_WIDTH = 96;
     private static final int BAR_HEIGHT = 5;
+
+    /** 回火进度条：框在贴图里（回火格右边），按 200 tick 填。 */
+    private static final int TEMPER_BAR_X = 108;
+    private static final int TEMPER_BAR_Y = 84;
+    private static final int TEMPER_BAR_WIDTH = 55;
+    private static final int TEMPER_BAR_HEIGHT = 5;
 
     private static final int LABEL_COLOR = 0xFF9A8B72;
     private static final int MUTED_COLOR = 0xFF8A7A64;
@@ -129,6 +137,22 @@ public class BrickFurnaceScreen extends AbstractContainerScreen<BrickFurnaceMenu
             guiGraphics.fill(x + BAR_X, y + BAR_Y, x + BAR_X + barFill, y + BAR_Y + BAR_HEIGHT, 0xFFE07A2A);
             guiGraphics.fill(x + BAR_X, y + BAR_Y, x + BAR_X + barFill, y + BAR_Y + 1, 0xFFFFC46A);
         }
+
+        // 回火进度条：回火格有件才画；火灭时停在原地，不倒退。
+        if (this.menu.getSlot(BrickFurnaceMenu.SLOT_TEMPER).hasItem()) {
+            int temper = this.menu.getTemperTicks();
+            int temperFill = Mth.clamp(Math.round((float) temper
+                    / BrickFurnaceBlockEntity.TEMPER_TICKS * TEMPER_BAR_WIDTH), 0, TEMPER_BAR_WIDTH);
+            if (temperFill > 0) {
+                boolean done = this.menu.isTemperDone();
+                guiGraphics.fill(x + TEMPER_BAR_X, y + TEMPER_BAR_Y,
+                        x + TEMPER_BAR_X + temperFill, y + TEMPER_BAR_Y + TEMPER_BAR_HEIGHT,
+                        done ? 0xFFD9A64A : 0xFF9A6A30);
+                guiGraphics.fill(x + TEMPER_BAR_X, y + TEMPER_BAR_Y,
+                        x + TEMPER_BAR_X + temperFill, y + TEMPER_BAR_Y + 1,
+                        done ? 0xFFFFE2A0 : 0xFFC89454);
+            }
+        }
     }
 
     @Override
@@ -153,11 +177,18 @@ public class BrickFurnaceScreen extends AbstractContainerScreen<BrickFurnaceMenu
                         Component.translatable("gui.forgecraft.fire_color." + fireColorKey(temperature)).getString()),
                 44, 46, 0xFFB99A62, false);
 
-        // 两格的标签：料在左、燃料在右；底温只属于燃料。
+        // 三格的标签：料在左、燃料在中、回火在右；底温只属于燃料。
         guiGraphics.drawString(this.font, Component.translatable("gui.forgecraft.brick_furnace.stock"),
                 STOCK_LABEL_X, SLOT_LABEL_Y, LABEL_COLOR, false);
         guiGraphics.drawString(this.font, Component.translatable("gui.forgecraft.brick_furnace.fuel"),
                 FUEL_LABEL_X, SLOT_LABEL_Y, LABEL_COLOR, false);
+        guiGraphics.drawString(this.font, Component.translatable("gui.forgecraft.brick_furnace.temper"),
+                TEMPER_LABEL_X, SLOT_LABEL_Y, LABEL_COLOR, false);
+        if (this.menu.isTemperDone()) {
+            guiGraphics.drawString(this.font,
+                    Component.translatable("gui.forgecraft.brick_furnace.temper.ready"),
+                    TEMPER_BAR_X, 72, 0xFFF2C86A, false);
+        }
         int fuelHeat = this.menu.getFuelHeat();
         if (fuelHeat > 0) {
             boolean lit = this.menu.isLit();

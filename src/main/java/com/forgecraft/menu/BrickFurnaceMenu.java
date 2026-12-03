@@ -18,20 +18,23 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * 砖炉的炉门：料格、燃料格与炉温读数。
+ * 砖炉的炉门：料格、燃料格、回火格与炉温读数。
  *
- * <p>两格都能放能取：料格只收能烧的料（一次一件），燃料格只收烧得着的东西。
- * 温度、燃烧进度、状态都走 {@link ContainerData}，每 tick 由服务端推给客户端；
- * 料的温度不在这里——它跟着料走，见 {@link StockHeat}。
+ * <p>三格都能放能取：料格只收能烧的料（一次一件），燃料格只收烧得着的东西，
+ * 回火格只收待回火的件（一次一件）。温度、燃烧进度、回火进度与状态都走
+ * {@link ContainerData}，每 tick 由服务端推给客户端；料的温度不在这里——
+ * 它跟着料走，见 {@link StockHeat}。
  */
 public class BrickFurnaceMenu extends AbstractContainerMenu {
-    /** 菜单里的槽位顺序：0 燃料、1 料；与方块实体的容器下标一致。 */
+    /** 菜单里的槽位顺序：0 燃料、1 料、2 回火；与方块实体的容器下标一致。 */
     public static final int SLOT_FUEL = 0;
     public static final int SLOT_STOCK = 1;
+    public static final int SLOT_TEMPER = 2;
 
-    /** 料格在炉门左边，燃料格在右边；两格同高。 */
+    /** 料格在左、燃料格在中、回火格在右；三格同高。 */
     public static final int STOCK_SLOT_X = 44;
     public static final int FUEL_SLOT_X = 66;
+    public static final int TEMPER_SLOT_X = 88;
     public static final int SLOT_Y = 76;
 
     /** 背包区：三行主背包与快捷栏的槽位左上角，以及“物品栏”标题的位置。 */
@@ -48,10 +51,10 @@ public class BrickFurnaceMenu extends AbstractContainerMenu {
         this(containerId, playerInventory, furnace.getBlockPos(), furnace, furnace.createData());
     }
 
-    /** 客户端：两格与数据结构由原版同步包填充。 */
+    /** 客户端：三格与数据结构由原版同步包填充。 */
     public BrickFurnaceMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buf) {
         this(containerId, playerInventory, buf.readBlockPos(),
-                new SimpleContainer(2),
+                new SimpleContainer(3),
                 new SimpleContainerData(BrickFurnaceBlockEntity.DATA_COUNT));
     }
 
@@ -74,6 +77,19 @@ public class BrickFurnaceMenu extends AbstractContainerMenu {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return StockHeat.isHeatable(stack);
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+        });
+
+        // 回火格：只收待回火的件，一次一件；炉子烧着时由方块实体计时。
+        this.addSlot(new Slot(container, BrickFurnaceBlockEntity.SLOT_TEMPER, TEMPER_SLOT_X, SLOT_Y) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return BrickFurnaceBlockEntity.isTemperable(stack);
             }
 
             @Override
@@ -106,9 +122,9 @@ public class BrickFurnaceMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack copy = stack.copy();
 
-        if (index < 2) {
-            // 炉子里的两格 -> 背包
-            if (!this.moveItemStackTo(stack, 2, 38, true)) {
+        if (index < 3) {
+            // 炉子里的三格 -> 背包
+            if (!this.moveItemStackTo(stack, 3, 39, true)) {
                 return ItemStack.EMPTY;
             }
         } else if (StockHeat.isHeatable(stack)
@@ -117,11 +133,14 @@ public class BrickFurnaceMenu extends AbstractContainerMenu {
         } else if (BrickFurnaceBlockEntity.isFuel(stack)
                 && this.moveItemStackTo(stack, SLOT_FUEL, SLOT_FUEL + 1, false)) {
             // 背包里的燃料 -> 燃料格
-        } else if (index < 29) {
-            if (!this.moveItemStackTo(stack, 29, 38, false)) {
+        } else if (BrickFurnaceBlockEntity.isTemperable(stack)
+                && this.moveItemStackTo(stack, SLOT_TEMPER, SLOT_TEMPER + 1, false)) {
+            // 背包里的待回火件 -> 回火格
+        } else if (index < 30) {
+            if (!this.moveItemStackTo(stack, 30, 39, false)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!this.moveItemStackTo(stack, 2, 29, false)) {
+        } else if (!this.moveItemStackTo(stack, 3, 30, false)) {
             return ItemStack.EMPTY;
         }
 
@@ -172,6 +191,16 @@ public class BrickFurnaceMenu extends AbstractContainerMenu {
 
     public int getTargetTemperature() {
         return data.get(BrickFurnaceBlockEntity.DATA_TARGET_TEMPERATURE);
+    }
+
+    /** 回火计到哪了，0–200；屏幕画进度条用。 */
+    public int getTemperTicks() {
+        return data.get(BrickFurnaceBlockEntity.DATA_TEMPER_TICKS);
+    }
+
+    /** 回火格那件是不是已经回完、等着取。 */
+    public boolean isTemperDone() {
+        return BrickFurnaceBlockEntity.isTempered(this.getSlot(SLOT_TEMPER).getItem());
     }
 
     public ItemStack getFuelStack() {

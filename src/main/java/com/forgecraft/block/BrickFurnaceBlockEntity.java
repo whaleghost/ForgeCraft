@@ -3,15 +3,21 @@ package com.forgecraft.block;
 import com.forgecraft.forging.BellowsTier;
 import com.forgecraft.forging.ForgeMaterial;
 import com.forgecraft.forging.ForgePartData;
+import com.forgecraft.forging.PartState;
 import com.forgecraft.forging.StockHeat;
+import com.forgecraft.item.ForgePartItem;
 import com.forgecraft.menu.BrickFurnaceMenu;
 import com.forgecraft.registry.ModBlockEntities;
+import com.forgecraft.registry.ModComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -26,6 +32,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
@@ -45,6 +52,10 @@ import java.util.function.Predicate;
  *
  * <p>炉膛里还烧着一件料：烧着时按 tick 往炉温上靠，火灭了就按料自己的冷却速度回落。
  * 料的温度不记在炉子里——它跟着料走（{@link StockHeat}），炉子只管这一炉有多热。
+ *
+ * <p>第三格是回火格：只收待回火的件，炉子烧着时计 {@link #TEMPER_TICKS} tick（10 秒），
+ * 火灭暂停、续火接着走。件在炉沿上画出来（{@code BrickFurnaceRenderer}），
+ * 格子里那件是真正的存储——表现归表现，账还在炉门里。
  */
 public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider, Container {
 
@@ -55,9 +66,13 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     /** 没火但还高于这个温度，显示“余温”。 */
     public static final int COOLING_THRESHOLD = 120;
 
-    /** 炉膛里的两格：0 燃料、1 料。界面坐标见 {@code BrickFurnaceMenu}。 */
+    /** 炉膛里的三格：0 燃料、1 料、2 回火。界面坐标见 {@code BrickFurnaceMenu}。 */
     public static final int SLOT_FUEL = 0;
     public static final int SLOT_STOCK = 1;
+    public static final int SLOT_TEMPER = 2;
+
+    /** 回火要 10 秒（200 tick）；只在炉子烧着时走，火灭暂停。 */
+    public static final int TEMPER_TICKS = 200;
 
     /** 料在炉里每 tick 往炉温上靠多少：炉温够时 20 到 900 约 11 秒。 */
     private static final float STOCK_HEAT_PER_TICK = 4.0F;
@@ -85,7 +100,8 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     public static final int DATA_STATUS = 5;
     public static final int DATA_FUEL_COUNT = 6;
     public static final int DATA_TARGET_TEMPERATURE = 7;
-    public static final int DATA_COUNT = 8;
+    public static final int DATA_TEMPER_TICKS = 8;
+    public static final int DATA_COUNT = 9;
 
     /** 状态读数；界面按这个下标取词条。 */
     public static final int STATUS_EMPTY = 0;
@@ -120,6 +136,9 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     private ItemStack fuel = ItemStack.EMPTY;
     /** 炉膛里的料；界面一次放一件，别的容器（漏斗之类）塞进来时整摞照收，不丢件。 */
     private ItemStack stock = ItemStack.EMPTY;
+    /** 回火格：只收待回火的件；火着时往 {@link #TEMPER_TICKS} 数。 */
+    private ItemStack tempering = ItemStack.EMPTY;
+    private int temperTicks;
     private int temperature = AMBIENT_TEMPERATURE;
     private boolean lit;
     private int burnTime;
@@ -172,6 +191,9 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
 
         // 料跟着这一炉的温度走；火灭了就让它自己凉。
         changed |= furnace.tickStock();
+
+        // 回火只看火着没着，不看炉温：炉边余温，火灭暂停。
+        changed |= furnace.tickTempering();
 
         // 每 tick 校一次方块态；只有真的换了才 setBlock。
         furnace.updateBlockState();
@@ -226,6 +248,105 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
             return true;
         }
         return false;
+    }
+
+    /**
+     * 回火格：炉子烧着才走，火灭暂停；走满 {@link #TEMPER_TICKS} 就把件态推到成品件。
+     *
+     * <p>只看火，不看炉温——回火不分料，也不看这一炉烧到多少度
+     * （docs/锻打与强化.md §3.4）。
+     *
+     * @return 这一 tick 回火格有没有变；变了要 setChanged。
+     */
+    private boolean tickTempering() {
+        if (tempering.isEmpty() || !isTempering()) {
+            return false;
+        }
+        if (!lit) {
+            return false;
+        }
+        if (temperTicks < TEMPER_TICKS) {
+            temperTicks++;
+        }
+        if (temperTicks >= TEMPER_TICKS) {
+            finishTempering();
+        }
+        return true;
+    }
+
+    /** 回火格里的件还在“待回火”那一步。 */
+    private boolean isTempering() {
+        return tempering.getItem() instanceof ForgePartItem
+                && ForgePartItem.dataOf(tempering).state() == PartState.TO_TEMPER;
+    }
+
+    /**
+     * 回火完了：件态转成品件、温度回常温。
+     *
+     * <p>只改件态；淬火失败、过烧这些缺陷原样留着——“回火是预防，不是补救”。
+     * 抽签（docs/强化.md §2）接进来时，落点就在这里。
+     */
+    private void finishTempering() {
+        if (tempering.isEmpty() || !isTempering()) {
+            return;
+        }
+        ForgePartData data = ForgePartItem.dataOf(tempering);
+        ItemStack done = tempering.copy();
+        done.set(ModComponents.FORGE_PART.get(), data.tempered());
+        tempering = done;
+        temperTicks = TEMPER_TICKS;
+
+        if (level instanceof ServerLevel serverLevel) {
+            double x = worldPosition.getX() + 0.5;
+            double y = worldPosition.getY() + 9.0 / 16.0;
+            double z = worldPosition.getZ() + 0.5;
+            serverLevel.sendParticles(ParticleTypes.CLOUD, x, y + 0.15, z,
+                    6, 0.12, 0.04, 0.12, 0.01);
+            serverLevel.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_CHIME.value(),
+                    SoundSource.BLOCKS, 0.6F, 1.4F);
+            Player player = serverLevel.getNearestPlayer(x, y, z, 8.0, false);
+            if (player != null) {
+                player.displayClientMessage(Component.translatable("message.forgecraft.temper.done"), true);
+            }
+        }
+
+        setChanged();
+        syncTempering();
+    }
+
+    /** 炉沿上那件；没有就是空栈。 */
+    public ItemStack getTemperingStack() {
+        return tempering;
+    }
+
+    /** 回火计到哪了，0–{@link #TEMPER_TICKS}；回火格空着给 0。 */
+    public int getTemperTicks() {
+        return tempering.isEmpty() ? 0 : temperTicks;
+    }
+
+    /** 这一件是不是已经回完、等着取。 */
+    public boolean isTemperingDone() {
+        return isTempered(tempering);
+    }
+
+    /** 能不能进回火格：只有待回火的件。 */
+    public static boolean isTemperable(ItemStack stack) {
+        return stack.getItem() instanceof ForgePartItem
+                && ForgePartItem.dataOf(stack).state() == PartState.TO_TEMPER;
+    }
+
+    /** 件已经回过火。 */
+    public static boolean isTempered(ItemStack stack) {
+        return stack.getItem() instanceof ForgePartItem
+                && ForgePartItem.dataOf(stack).state() == PartState.FINISHED;
+    }
+
+    /** 回火格变了：把炉子的更新包发给客户端，炉沿上那件才画得出来。 */
+    private void syncTempering() {
+        if (level != null && !level.isClientSide) {
+            BlockState state = getBlockState();
+            level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_ALL);
+        }
     }
 
     /**
@@ -452,6 +573,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
             case DATA_STATUS -> getStatus();
             case DATA_FUEL_COUNT -> fuel.getCount();
             case DATA_TARGET_TEMPERATURE -> lit ? targetTemperature() : 0;
+            case DATA_TEMPER_TICKS -> getTemperTicks();
             default -> 0;
         };
     }
@@ -506,6 +628,22 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         return new BrickFurnaceMenu(containerId, playerInventory, this);
     }
 
+    /**
+     * 客户端也要知道炉沿上有没有件，BER 才画得出来。
+     *
+     * <p>默认的更新标签是空 tag、更新包是 null，所以两个都要覆写；
+     * 回火格一变就 {@link #syncTempering()} 推一次。
+     */
+    @Override
+    public CompoundTag getUpdateTag(@NotNull HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
     @Override
     protected void saveAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
@@ -521,6 +659,10 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         if (!stock.isEmpty()) {
             tag.put("Stock", stock.save(registries));
         }
+        if (!tempering.isEmpty()) {
+            tag.put("Tempering", tempering.save(registries));
+        }
+        tag.putInt("TemperTicks", temperTicks);
     }
 
     @Override
@@ -534,6 +676,19 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         resetBellows();
         fuel = tag.contains("Fuel") ? ItemStack.parseOptional(registries, tag.getCompound("Fuel")) : ItemStack.EMPTY;
         stock = tag.contains("Stock") ? ItemStack.parseOptional(registries, tag.getCompound("Stock")) : ItemStack.EMPTY;
+        tempering = tag.contains("Tempering")
+                ? ItemStack.parseOptional(registries, tag.getCompound("Tempering"))
+                : ItemStack.EMPTY;
+        temperTicks = Math.clamp(tag.getInt("TemperTicks"), 0, TEMPER_TICKS);
+        if (tempering.isEmpty()) {
+            temperTicks = 0;
+        } else if (isTempered(tempering)) {
+            temperTicks = TEMPER_TICKS;
+        } else if (!isTemperable(tempering)) {
+            // 旧档或坏档：不是待回火的件就丢掉，别让它卡在格子里。
+            tempering = ItemStack.EMPTY;
+            temperTicks = 0;
+        }
 
         // 预付制下“烧着但格子里没料”是正常的（最后一根）；只清理没有燃烧时间的坏状态。
         if (lit && burnTime <= 0) {
@@ -549,12 +704,12 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
 
     @Override
     public int getContainerSize() {
-        return 2;
+        return 3;
     }
 
     @Override
     public boolean isEmpty() {
-        return fuel.isEmpty() && stock.isEmpty();
+        return fuel.isEmpty() && stock.isEmpty() && tempering.isEmpty();
     }
 
     @Override
@@ -563,6 +718,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         return switch (slot) {
             case SLOT_FUEL -> fuel;
             case SLOT_STOCK -> stock;
+            case SLOT_TEMPER -> tempering;
             default -> ItemStack.EMPTY;
         };
     }
@@ -575,6 +731,11 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
             return ItemStack.EMPTY;
         }
         ItemStack removed = target.split(amount);
+        if (slot == SLOT_TEMPER && tempering.isEmpty()) {
+            tempering = ItemStack.EMPTY;
+            temperTicks = 0;
+            syncTempering();
+        }
         if (!removed.isEmpty()) {
             setChanged();
             updateBlockState();
@@ -589,6 +750,10 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         switch (slot) {
             case SLOT_FUEL -> fuel = ItemStack.EMPTY;
             case SLOT_STOCK -> stock = ItemStack.EMPTY;
+            case SLOT_TEMPER -> {
+                tempering = ItemStack.EMPTY;
+                temperTicks = 0;
+            }
             default -> {
                 return ItemStack.EMPTY;
             }
@@ -601,6 +766,11 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         switch (slot) {
             case SLOT_FUEL -> fuel = stack.isEmpty() ? ItemStack.EMPTY : stack.copy();
             case SLOT_STOCK -> stock = stack.isEmpty() ? ItemStack.EMPTY : stack.copy();
+            case SLOT_TEMPER -> {
+                tempering = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
+                temperTicks = 0;
+                syncTempering();
+            }
             default -> {
                 return;
             }
@@ -614,6 +784,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         return switch (slot) {
             case SLOT_FUEL -> isFuel(stack);
             case SLOT_STOCK -> StockHeat.isHeatable(stack);
+            case SLOT_TEMPER -> isTemperable(stack);
             default -> false;
         };
     }
@@ -622,6 +793,8 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     public void clearContent() {
         fuel = ItemStack.EMPTY;
         stock = ItemStack.EMPTY;
+        tempering = ItemStack.EMPTY;
+        temperTicks = 0;
         setChanged();
         updateBlockState();
     }

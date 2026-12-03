@@ -8,8 +8,9 @@ The mock under build/mock/ embeds sample text and the vanilla coal and iron ingo
 Pixel layout kept in sync with BrickFurnaceScreen / BrickFurnaceMenu:
   furnace panel   0..121    (no status strip: the bottom two text rows are gone)
   backpack panel  122..219  (inventory label y=128, rows 140/158/176, hotbar 198)
-  stock slot      (44, 76)  fuel slot (66, 76)
+  stock slot      (44, 76)  fuel slot (66, 76)  temper slot (88, 76)
   gauge fill 14..31 x 28..111  burn bar 66..165 x 94..104
+  temper bar     106..164 x 82..90
 """
 
 import io
@@ -156,8 +157,8 @@ def build_texture():
     d.point((32, 38), fill=(164, 62, 36, 255))
     d.point((33, 38), fill=(164, 62, 36, 255))
 
-    # two slots on one row: stock on the left (44), fuel on the right (66)
-    for sx in (44, 66):
+    # three slots on one row: stock (44), fuel (66), temper (88)
+    for sx in (44, 66, 88):
         rect(d, sx - 2, 74, sx + 18, 94, INK)
         rect(d, sx - 1, 75, sx + 17, 93, BRASS_DARK)
         rect(d, sx, 76, sx + 16, 92, RECESS)
@@ -168,6 +169,11 @@ def build_texture():
     rect(d, 66, 94, 166, 105, INK)
     rect(d, 67, 95, 165, 104, BRASS_DARK)
     rect(d, 68, 96, 164, 103, RECESS)
+
+    # temper progress bar recess: right of the temper slot
+    rect(d, 106, 82, 165, 91, INK)
+    rect(d, 107, 83, 164, 90, BRASS_DARK)
+    rect(d, 108, 84, 163, 89, RECESS)
 
     # seam between the furnace door and the backpack page
     d.line([(3, 120), (172, 120)], fill=BRASS_DARK)
@@ -245,6 +251,23 @@ def draw_burn_bar(d, burn, burn_total):
     d.line([(bar_x, bar_y), (bar_x + bar_fill - 1, bar_y)], fill=(255, 196, 106, 255))
 
 
+def draw_temper_bar(d, ticks):
+    if ticks <= 0:
+        return
+    bar_x, bar_y, bar_w, bar_h = 108, 84, 55, 5
+    bar_fill = max(1, round(ticks / 200 * bar_w))
+    d.rectangle([bar_x, bar_y, bar_x + bar_fill - 1, bar_y + bar_h - 1], fill=(154, 106, 48, 255))
+    d.line([(bar_x, bar_y), (bar_x + bar_fill - 1, bar_y)], fill=(200, 148, 84, 255))
+
+
+def mod_item_icon(name):
+    path = os.path.join(ROOT, "src", "main", "resources", "assets", "forgecraft", "textures", "item", name)
+    try:
+        return Image.open(path).convert("RGBA")
+    except OSError:
+        return Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+
+
 def tint_icon(icon, color):
     """Primitive heat tint for the mock; the real game uses HeatColor per quad."""
     out = icon.copy()
@@ -267,7 +290,7 @@ def build_mock(panel):
     draw = ImageDraw.Draw(canvas)
     draw.text((margin_x, 16), "砖炉 · 交互界面", font=font(30, True), fill=(240, 236, 226))
     draw.text((margin_x, 54),
-              "上：炉门（料 / 燃料 / 炉温 / 底温 / 状态）　下：背包　176×220",
+              "上：炉门（料 / 燃料 / 回火 / 炉温 / 底温 / 状态）　下：背包　176×220",
               font=font(18), fill=(166, 160, 150))
 
     def p(x, y, ox=0):
@@ -291,10 +314,10 @@ def build_mock(panel):
     states = [
         dict(ox=0, temperature=860, target=900, fuel_heat=900, lit=True,
              status="燃烧中", status_color=(255, 154, 60), fire="火色 橙红",
-             burn=960, burn_total=1600, stock=980),
+             burn=960, burn_total=1600, stock=980, temper=True, temper_ticks=120),
         dict(ox=pw + gap, temperature=20, target=0, fuel_heat=0, lit=False,
              status="空炉", status_color=(138, 138, 138), fire="火色 冷",
-             burn=0, burn_total=0, stock=0),
+             burn=0, burn_total=0, stock=0, temper=False, temper_ticks=0),
     ]
 
     for st in states:
@@ -310,6 +333,9 @@ def build_mock(panel):
             state_panel.alpha_composite(tint_icon(vanilla_icon("iron_ingot.png"), (255, 166, 92)), (44, 76))
         elif st["stock"] > 0:
             state_panel.alpha_composite(vanilla_icon("iron_ingot.png"), (44, 76))
+        if st["temper"]:
+            state_panel.alpha_composite(mod_item_icon("sword_blade.png"), (88, 76))
+        draw_temper_bar(sd, st["temper_ticks"])
         panel3 = state_panel.resize((pw, ph), Image.NEAREST)
         drawing(ox)
 
@@ -326,17 +352,18 @@ def build_mock(panel):
 
         text(44, 64, "料", f_label, MUTED, ox)
         text(66, 64, "燃料", f_label, MUTED, ox)
+        text(88, 64, "回火", f_label, MUTED, ox)
         if st["fuel_heat"] > 0:
-            text(90, 80, "底温 %d °C" % st["fuel_heat"], f_small,
+            text(90, 106, "底温 %d °C" % st["fuel_heat"], f_small,
                  temperature_text_color(st["fuel_heat"]) if st["lit"] else (185, 154, 98), ox)
         else:
-            text(90, 80, "底温 —", f_small, MUTED, ox)
+            text(90, 106, "底温 —", f_small, MUTED, ox)
 
         # 底部的状态行与操作提示已撤，炉门到进度条下方就收口
         text(8, INV_LABEL_Y, "物品栏", f_label, LABEL, ox)
 
     draw.text((margin_x, header_h + ph + 14),
-              "炉温尺固定 0–1700；金线底温，白线当前温度。燃料块只留底温与燃烧进度条。",
+              "炉温尺固定 0–1700；金线底温，白线当前温度。燃料块只留底温与燃烧进度条；回火格只画 10 秒进度条。",
               font=font(17), fill=(150, 144, 134))
     draw.text((margin_x, header_h + ph + 36),
               "上下结构：炉门在上、背包在下；底部状态行与操作提示已撤，炉门收到 122 高。",

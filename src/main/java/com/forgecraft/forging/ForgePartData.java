@@ -79,6 +79,16 @@ public record ForgePartData(
         return new ForgePartData(material, temperature, reforgeCount, newState, quality, defects, seed);
     }
 
+    /**
+     * 回火完了：件态转成品件，温度落回常温；成色、缺陷与种子原样留着。
+     *
+     * <p>只改件态——淬火失败、过烧这些既成事实不因回火消失
+     * （docs/锻打与强化.md §3.4：“回火是预防，不是补救”）。
+     */
+    public ForgePartData tempered() {
+        return new ForgePartData(material, AMBIENT, reforgeCount, PartState.FINISHED, quality, defects, seed);
+    }
+
     public ForgePartData withQuality(int newQuality) {
         return new ForgePartData(material, temperature, reforgeCount, state, newQuality, defects, seed);
     }

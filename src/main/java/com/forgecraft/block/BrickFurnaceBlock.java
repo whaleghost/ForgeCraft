@@ -41,8 +41,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * 同一个几何，三种态只换炉底贴图——裸砖底（没料）、炭（有料未点）、火（烧着）。
  * 三种态的碰撞箱与选形完全一致。
  *
- * <p>炉温、燃料、烧料、鼓风与燃烧进度在 {@link BrickFurnaceBlockEntity} 里；右键开炉门
- * （{@code BrickFurnaceScreen}），燃料与料放进界面里的两格，打火石或火焰弹点火。
+ * <p>炉温、燃料、烧料、回火、鼓风与燃烧进度在 {@link BrickFurnaceBlockEntity} 里；右键开炉门
+ * （{@code BrickFurnaceScreen}），燃料、料与待回火的件放进界面里的三格，打火石或火焰弹点火。
  */
 public class BrickFurnaceBlock extends BaseEntityBlock {
     public static final MapCodec<BrickFurnaceBlock> CODEC = simpleCodec(BrickFurnaceBlock::new);
@@ -159,7 +159,7 @@ public class BrickFurnaceBlock extends BaseEntityBlock {
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        // 其余物品（包括燃料与料）都开炉门；两格在界面里放。
+        // 其余物品（包括燃料、料与待回火的件）都开炉门；三格在界面里放。
         // 方块物品：普通右键开炉门，潜行才让它照常放置。
         if (stack.getItem() instanceof BlockItem && player.isShiftKeyDown()) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
