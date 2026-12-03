@@ -27,8 +27,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * <p>淬火槽是自建工坊那一档的设施（docs/配方.md §2.7：5 块圆石摆「凵」字）。
  * 它是一格矮槽，装水；这一版只管存水，见 {@link QuenchingTroughBlock}。
  *
- * <p>手鼓是风箱的第一档（docs/配方.md §2.5：皮革两块加一根木棍，无序），躺在地上、
- * 木嘴朝向可转，贴邻砖炉才生效；见 {@link HandDrumBlock}。
+ * <p>手鼓是风箱的第一档（docs/配方.md §2.5：皮革两块加一根木棍，无序），躺在地上；
+ * 放置时木嘴自动对准贴邻的砖炉，按住右键往炉里鼓风，见 {@link HandDrumBlock}。
  */
 public final class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ForgeCraft.MODID);

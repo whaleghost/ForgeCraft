@@ -41,7 +41,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * 同一个几何，三种态只换炉底贴图——裸砖底（没料）、炭（有料未点）、火（烧着）。
  * 三种态的碰撞箱与选形完全一致。
  *
- * <p>炉温、燃料与燃烧进度在 {@link BrickFurnaceBlockEntity} 里；右键开炉门
+ * <p>炉温、燃料、鼓风与燃烧进度在 {@link BrickFurnaceBlockEntity} 里；右键开炉门
  * （{@code BrickFurnaceScreen}），燃料放进界面的燃料格，打火石或火焰弹点火。
  */
 public class BrickFurnaceBlock extends BaseEntityBlock {

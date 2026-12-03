@@ -34,5 +34,9 @@
   "gui.forgecraft.anvil.type.armor_plate": "甲片",
   "gui.forgecraft.anvil.type.anvil_seat": "砧具座",
   "block.forgecraft.quenching_trough": "淬火槽",
-  "block.forgecraft.hand_drum": "手鼓"
+  "block.forgecraft.hand_drum": "手鼓",
+  "message.forgecraft.hand_drum.no_furnace": "手鼓要贴着砖炉放",
+  "message.forgecraft.hand_drum.wrong_side": "木嘴得对着砖炉",
+  "message.forgecraft.hand_drum.furnace_unlit": "炉子还没点火",
+  "message.forgecraft.hand_drum.temperature": "炉温 %s °C"
 }

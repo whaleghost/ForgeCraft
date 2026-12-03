@@ -16,8 +16,8 @@ import java.util.Locale;
  *
  * <p>燃料块只留“底温”这一个读数，燃烧剩余时间只看进度条；燃料名、剩几分几秒
  * 这类描述一律不画。炉门底部也不再写状态行与操作提示。
- * 尺子是固定 0–1700，不随料换；煤的底温在尺上画一道金线，
- * 当前温度画到哪，一眼能看出离底温还有多远。
+ * 尺子是固定 0–1700，不随料换；这一炉此刻能到的温度（燃料底温 + 鼓风）
+ * 在尺上画一道金线，当前温度画到哪，一眼能看出还差多少。
  *
  * <p>燃料格可放可取，点火用打火石；燃料在点火时预付。
  */
@@ -92,7 +92,7 @@ public class BrickFurnaceScreen extends AbstractContainerScreen<BrickFurnaceMenu
                     gaugeColor(rowTemperature));
         }
 
-        // 底温标线：告诉玩家这炉料能把火顶到哪。
+        // 目标温度标线：燃料底温 + 当前鼓风，告诉玩家这炉火还能往哪走。
         if (target > 0) {
             int targetY = y + GAUGE_Y + GAUGE_HEIGHT
                     - Mth.clamp(Math.round((float) target / BrickFurnaceBlockEntity.MAX_TEMPERATURE * GAUGE_HEIGHT), 0, GAUGE_HEIGHT);

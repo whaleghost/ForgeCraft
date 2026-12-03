@@ -14,8 +14,8 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 /**
  * ForgeCraft 主类。
  *
- * <p>这一版是锻造线的第一段地基：注册方块与物品，砖炉已经带炉膛、燃料与炉温界面；
- * 鼓风、砧与锻打继续往上叠。
+ * <p>这一版是锻造线的第一段地基：注册方块与物品，砖炉已经带炉膛、燃料、炉温界面
+ * 与手鼓鼓风；砧与锻打继续往上叠。
  */
 @Mod(ForgeCraft.MODID)
 public final class ForgeCraft {

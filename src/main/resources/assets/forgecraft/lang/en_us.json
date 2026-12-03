@@ -34,5 +34,9 @@
   "gui.forgecraft.anvil.type.armor_plate": "Armour plate",
   "gui.forgecraft.anvil.type.anvil_seat": "Anvil seat",
   "block.forgecraft.quenching_trough": "Quenching Trough",
-  "block.forgecraft.hand_drum": "Hand Drum"
+  "block.forgecraft.hand_drum": "Hand Drum",
+  "message.forgecraft.hand_drum.no_furnace": "The hand drum must sit against a brick furnace.",
+  "message.forgecraft.hand_drum.wrong_side": "The nozzle must point at the brick furnace.",
+  "message.forgecraft.hand_drum.furnace_unlit": "The furnace is not lit.",
+  "message.forgecraft.hand_drum.temperature": "Heat %s °C"
 }

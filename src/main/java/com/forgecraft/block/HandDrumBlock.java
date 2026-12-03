@@ -1,8 +1,12 @@
 package com.forgecraft.block;
 
+import com.forgecraft.forging.BellowsTier;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -11,6 +15,7 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -24,9 +29,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * <p>木嘴端面压在 z=0，贴到砖炉旁边时正好顶在炉壁上；砖炉的火窗在 y 3–6（第 4–6 行），
  * 嘴在 y 3–5，下沿齐平、整段落在窗口里，不会顶在砖上。
  *
- * <p>鼓风还没接：温度、按住续吹、声音与粒子留给后续，届时挂到
- * {@code BrickFurnaceBlockEntity} 的 {@code bellowsBoost} 上。这一版只管方块本身
- * ——摆放、朝向、选形、掉落。
+ * <p>鼓风：右键按住，原版每 4 tick 重发一次交互，每次把炉子的“还在鼓”续上；
+ * 炉子必须正烧着。方块物品要先潜行才放得下，否则右键也是鼓风。
+ * 风压与天花板见 {@link BellowsTier}；木嘴没对着炉子、炉子没点火都只回一句提示，不升温。
  */
 public class HandDrumBlock extends HorizontalDirectionalBlock {
     public static final MapCodec<HandDrumBlock> CODEC = simpleCodec(HandDrumBlock::new);
@@ -91,6 +96,37 @@ public class HandDrumBlock extends HorizontalDirectionalBlock {
             }
         }
         return null;
+    }
+
+    /**
+     * 鼓风：右键按住，手鼓把风从木嘴灌进贴邻的砖炉。
+     *
+     * <p>原版按住右键每 4 tick 重发一次交互，所以“按住”天然就是连吹；
+     * 每次交互只把炉子的鼓风计时续上，升压与回落都在炉子那边按 tick 走。
+     * 动作栏报当前炉温，松手后自动消失；声音与火星由炉子节流。
+     */
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        if (!level.isClientSide) {
+            Direction facing = state.getValue(FACING);
+            BlockPos furnacePos = pos.relative(facing);
+            if (level.getBlockState(furnacePos).getBlock() instanceof BrickFurnaceBlock
+                    && level.getBlockEntity(furnacePos) instanceof BrickFurnaceBlockEntity furnace) {
+                if (furnace.blow(pos, facing, BellowsTier.HAND_DRUM)) {
+                    player.displayClientMessage(Component.translatable(
+                            "message.forgecraft.hand_drum.temperature", furnace.getTemperature()), true);
+                } else {
+                    player.displayClientMessage(Component.translatable(
+                            "message.forgecraft.hand_drum.furnace_unlit"), true);
+                }
+            } else {
+                boolean furnaceNearby = furnaceBeside(level, pos) != null;
+                player.displayClientMessage(Component.translatable(furnaceNearby
+                        ? "message.forgecraft.hand_drum.wrong_side"
+                        : "message.forgecraft.hand_drum.no_furnace"), true);
+            }
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override
