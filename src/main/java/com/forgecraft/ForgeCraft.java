@@ -3,6 +3,7 @@ package com.forgecraft;
 import com.forgecraft.recipe.VanillaRecipeBoundary;
 import com.forgecraft.registry.ModBlockEntities;
 import com.forgecraft.registry.ModBlocks;
+import com.forgecraft.registry.ModComponents;
 import com.forgecraft.registry.ModItems;
 import com.forgecraft.registry.ModMenus;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -22,6 +23,7 @@ public final class ForgeCraft {
     public static final String MODID = "forgecraft";
 
     public ForgeCraft(IEventBus modBus) {
+        ModComponents.register(modBus);
         ModBlocks.register(modBus);
         ModItems.register(modBus);
         ModBlockEntities.register(modBus);
@@ -41,6 +43,16 @@ public final class ForgeCraft {
             event.accept(ModBlocks.BRICK_FURNACE_ITEM.get());
             event.accept(ModBlocks.QUENCHING_TROUGH_ITEM.get());
             event.accept(ModBlocks.HAND_DRUM_ITEM.get());
+        }
+        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
+            // 七个件型，按砧上按钮的顺序摆。
+            event.accept(ModItems.SWORD_BLADE.get());
+            event.accept(ModItems.AXE_BLADE.get());
+            event.accept(ModItems.PICK_HEAD.get());
+            event.accept(ModItems.HOE_HEAD.get());
+            event.accept(ModItems.SHOVEL.get());
+            event.accept(ModItems.ARMOR_PLATE.get());
+            event.accept(ModItems.ANVIL_SEAT.get());
         }
     }
 }

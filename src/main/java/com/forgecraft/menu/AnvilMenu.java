@@ -2,6 +2,8 @@ package com.forgecraft.menu;
 
 import com.forgecraft.block.StoneAnvilBlockEntity;
 import com.forgecraft.forging.ForgeType;
+import com.forgecraft.item.ForgePartItem;
+import com.forgecraft.registry.ModItemTags;
 import com.forgecraft.registry.ModMenus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -73,8 +75,14 @@ public class AnvilMenu extends AbstractContainerMenu {
         this.anvil = anvil;
         this.access = ContainerLevelAccess.create(playerInventory.player.level(), pos);
 
-        // 料/件格：暂时什么都收，等件与料的物品注册好再收紧成只收这两类。
-        this.addSlot(new Slot(input, StoneAnvilBlockEntity.SLOT_INPUT, SLOT_X, SLOT_Y));
+        // 料/件格：只收件（七个件型）与料（#forgecraft:forge_stock）。
+        // 砧只认这两类；别的物品放不进来，省得把工具、方块当料打。
+        this.addSlot(new Slot(input, StoneAnvilBlockEntity.SLOT_INPUT, SLOT_X, SLOT_Y) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return stack.getItem() instanceof ForgePartItem || stack.is(ModItemTags.FORGE_STOCK);
+            }
+        });
 
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {

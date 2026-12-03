@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>顺序就是界面里按钮的顺序，改这里要连文档、模型与 {@code AnvilMenu} 的按钮坐标一起改。
  *
  * <p>每种件带一个“按钮图标”：不画新贴图，直接拿原版物品的图标当轮廓。
- * 砧具座还没有自己的样子，先留 {@code null}，界面画一个问号。
+ * 砧具座没有原版物品可借，图标留 {@code null}，由屏幕拿它自己那件物品兜底。
  */
 public enum ForgeType implements StringRepresentable {
     /** 剑刃：武器的两型之一，石砧平打就出得了。 */
@@ -47,7 +47,7 @@ public enum ForgeType implements StringRepresentable {
         return name;
     }
 
-    /** 按钮里画哪个原版物品；{@code null} 表示还没有样子，画问号。 */
+    /** 按钮里画哪个原版物品；{@code null} 表示没有原版物品可借，由屏幕兜底。 */
     @Nullable
     public Item icon() {
         return icon;

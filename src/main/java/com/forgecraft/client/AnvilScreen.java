@@ -2,6 +2,7 @@ package com.forgecraft.client;
 
 import com.forgecraft.forging.ForgeType;
 import com.forgecraft.menu.AnvilMenu;
+import com.forgecraft.registry.ModItems;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -103,12 +104,16 @@ public class AnvilScreen extends AbstractContainerScreen<AnvilMenu> {
 
             ForgeType type = ForgeType.byIndex(index);
             Item icon = type == null ? null : type.icon();
+            if (icon == null && type == ForgeType.ANVIL_SEAT) {
+                // 砧具座已经有自己的物品剪影，不再挂问号。
+                icon = ModItems.ANVIL_SEAT.get();
+            }
             if (icon != null) {
                 RenderSystem.setShaderColor(tint[0], tint[1], tint[2], 1.0F);
                 guiGraphics.renderItem(new ItemStack(icon), bx + 1, by + 1);
                 RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             } else {
-                // 砧具座还没有自己的形状，先挂一个问号（docs/锻打与强化.md §3.0）。
+                // 以后再有没样子的件，先挂一个问号兜底（docs/锻打与强化.md §3.0）。
                 guiGraphics.drawString(this.font, "?", bx + 6, by + 5, argb(tint), false);
             }
 
