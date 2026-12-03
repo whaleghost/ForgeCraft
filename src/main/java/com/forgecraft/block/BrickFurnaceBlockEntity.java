@@ -24,8 +24,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * 砖炉的炉膛：温度、燃料与状态都在这里。
@@ -38,6 +41,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * 目标温度 = 燃料底温 + {@link #bellowsBoost}，封顶在这一档风箱的天花板。
  */
 public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider, Container {
+
     /** 炉子冷透时的温度，也是回落的终点。 */
     public static final int AMBIENT_TEMPERATURE = 20;
     /** 界面温度尺的上限；砖炉本身耐温约 1500，尺子留一截给将来的强鼓风。 */
@@ -75,6 +79,30 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     public static final int STATUS_FUELED = 1;
     public static final int STATUS_LIT = 2;
     public static final int STATUS_COOLING = 3;
+
+    /** 一条燃料底温规则：匹配什么、给多少度。 */
+    private record FuelHeatRule(Predicate<ItemStack> matches, int heat) { }
+
+    /** 燃烧时间分档：按上限从小到大排，烧得越久底温越高；最后一档兜住所有长烧料。 */
+    private record BurnTimeBand(int maxBurnTime, int heat) { }
+
+    /** 单列的燃料；按顺序匹配，第一个命中的算数——单项优先于标签。 */
+    private static final List<FuelHeatRule> FUEL_HEAT_RULES = List.of(
+            new FuelHeatRule(stack -> stack.is(Items.COAL_BLOCK), 1000),
+            new FuelHeatRule(stack -> stack.is(ItemTags.COALS), 900),
+            new FuelHeatRule(stack -> stack.is(Items.BLAZE_ROD), 1100),
+            new FuelHeatRule(stack -> stack.is(Items.DRIED_KELP_BLOCK), 700),
+            new FuelHeatRule(stack -> stack.is(ItemTags.LOGS_THAT_BURN), 700),
+            new FuelHeatRule(stack -> stack.is(ItemTags.PLANKS), 650),
+            new FuelHeatRule(stack -> stack.is(Items.STICK), 550));
+
+    private static final List<BurnTimeBand> BURN_TIME_BANDS = List.of(
+            new BurnTimeBand(100, 450),
+            new BurnTimeBand(300, 550),
+            new BurnTimeBand(800, 650),
+            new BurnTimeBand(1600, 800),
+            new BurnTimeBand(4000, 900),
+            new BurnTimeBand(Integer.MAX_VALUE, 1000));
 
     private ItemStack fuel = ItemStack.EMPTY;
     private int temperature = AMBIENT_TEMPERATURE;
@@ -297,51 +325,32 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     }
 
     /**
-     * 燃料的底温。数字先按燃料种类分档，等炉温那一轮实测再调；
-     * 原版能烧但这里没单列的（树苗、海带之类）按燃烧时间兜底。
+     * 燃料的底温。先查单列的燃料表，再按燃烧时间分档兜底；
+     * 数字先按燃料种类分档，等炉温那一轮实测再调。
      */
     public static int fuelHeat(ItemStack stack) {
         if (stack.isEmpty()) {
             return 0;
         }
-        if (stack.is(Items.COAL_BLOCK)) {
-            return 1000;
+        for (FuelHeatRule rule : FUEL_HEAT_RULES) {
+            if (rule.matches().test(stack)) {
+                return rule.heat();
+            }
         }
-        if (stack.is(ItemTags.COALS)) {
-            return 900;
+        return burnTimeHeat(stack.getBurnTime(RecipeType.SMELTING));
+    }
+
+    /**
+     * 原版能烧但没单列的（树苗、海带之类）按燃烧时间兜底。
+     * 最后一档是 {@link Integer#MAX_VALUE}，正常燃烧时间一定落在里面。
+     */
+    private static int burnTimeHeat(int burnTime) {
+        for (BurnTimeBand band : BURN_TIME_BANDS) {
+            if (burnTime <= band.maxBurnTime()) {
+                return band.heat();
+            }
         }
-        if (stack.is(Items.BLAZE_ROD)) {
-            return 1100;
-        }
-        if (stack.is(Items.DRIED_KELP_BLOCK)) {
-            return 700;
-        }
-        if (stack.is(ItemTags.LOGS_THAT_BURN)) {
-            return 700;
-        }
-        if (stack.is(ItemTags.PLANKS)) {
-            return 650;
-        }
-        if (stack.is(Items.STICK)) {
-            return 550;
-        }
-        int burn = stack.getBurnTime(RecipeType.SMELTING);
-        if (burn <= 100) {
-            return 450;
-        }
-        if (burn <= 300) {
-            return 550;
-        }
-        if (burn <= 800) {
-            return 650;
-        }
-        if (burn <= 1600) {
-            return 800;
-        }
-        if (burn <= 4000) {
-            return 900;
-        }
-        return 1000;
+        return BURN_TIME_BANDS.getLast().heat();
     }
 
     private void updateBlockState() {
@@ -429,17 +438,20 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     }
 
     @Override
+    @NotNull
     public Component getDisplayName() {
         return Component.translatable("container.forgecraft.brick_furnace");
     }
 
     @Override
-    public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+    public AbstractContainerMenu createMenu(
+            int containerId, @NotNull Inventory playerInventory, @NotNull Player player
+    ) {
         return new BrickFurnaceMenu(containerId, playerInventory, this);
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+    protected void saveAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt("Temperature", temperature);
         tag.putBoolean("Lit", lit);
@@ -453,9 +465,9 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+    protected void loadAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        temperature = Math.max(0, Math.min(MAX_TEMPERATURE, tag.getInt("Temperature")));
+        temperature = Math.clamp(tag.getInt("Temperature"), 0, MAX_TEMPERATURE);
         lit = tag.getBoolean("Lit");
         burnTime = Math.max(0, tag.getInt("BurnTime"));
         burnTimeTotal = Math.max(0, tag.getInt("BurnTimeTotal"));
@@ -486,11 +498,13 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     }
 
     @Override
+    @NotNull
     public ItemStack getItem(int slot) {
         return slot == 0 ? fuel : ItemStack.EMPTY;
     }
 
     @Override
+    @NotNull
     public ItemStack removeItem(int slot, int amount) {
         if (slot != 0 || amount <= 0 || fuel.isEmpty()) {
             return ItemStack.EMPTY;
@@ -504,6 +518,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     }
 
     @Override
+    @NotNull
     public ItemStack removeItemNoUpdate(int slot) {
         if (slot != 0) {
             return ItemStack.EMPTY;
@@ -514,7 +529,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     }
 
     @Override
-    public void setItem(int slot, ItemStack stack) {
+    public void setItem(int slot, @NotNull ItemStack stack) {
         if (slot != 0) {
             return;
         }
@@ -524,7 +539,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     }
 
     @Override
-    public boolean canPlaceItem(int slot, ItemStack stack) {
+    public boolean canPlaceItem(int slot, @NotNull ItemStack stack) {
         return slot == 0 && isFuel(stack);
     }
 
@@ -536,7 +551,8 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     }
 
     @Override
-    public boolean stillValid(Player player) {
+    public boolean stillValid(@NotNull Player player) {
         return Container.stillValidBlockEntity(this, player);
     }
+
 }
