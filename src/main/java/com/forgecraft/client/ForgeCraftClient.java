@@ -1,11 +1,12 @@
 package com.forgecraft.client;
 
 import com.forgecraft.ForgeCraft;
-import com.forgecraft.forging.HeatColor;
+import com.forgecraft.forging.HeatState;
 import com.forgecraft.forging.StockHeat;
 import com.forgecraft.registry.ModBlocks;
 import com.forgecraft.registry.ModMenus;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
@@ -46,26 +47,27 @@ public final class ForgeCraftClient {
     }
 
     /**
-     * 烧热的料发红：颜色照 {@link HeatColor} 的绝对火色，500 度见红，越热越白。
+     * 料按状态色上色：可淬钢青、晾火青铜、可锻赤橙、过热明黄、过烧白。
      *
-     * <p>料是原版物品，没有自己的物品类可改，所以走 {@code ItemColor} 的顶点染色；
-     * 只在带 {@code forgecraft:stock_heat} 且真的红热时给色，冷料照常画原色。
+     * <p>不是另画一层：原版物品渲染的 {@code ItemColor} 按 quad 给顶点乘色，
+     * 等于给整件料罩一层色，底图的高光与暗部还在。颜色取 {@link HeatState#rgb()}，
+     * 与炉门那把绝对火色的尺子是两套——按 docs/材料.md §1。
+     * 冷料不染：常温的铁本来就是冷色，冷灰留给砧上的件。
      * 时间取客户端的世界时间，和料自己按世界时间折算的口径一致。
      */
     @SubscribeEvent
     public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
         event.register((stack, tintIndex) -> {
-            if (tintIndex != 0) {
+            ClientLevel level = Minecraft.getInstance().level;
+            if (tintIndex != 0 || level == null || StockHeat.of(stack) == null) {
                 return -1;
             }
-            if (Minecraft.getInstance().level == null) {
+            HeatState state = StockHeat.stateOf(stack, level.getGameTime());
+            if (state == HeatState.COLD) {
                 return -1;
             }
-            float temperature = StockHeat.temperatureOf(stack, Minecraft.getInstance().level.getGameTime());
-            if (temperature < HeatColor.GLOW_START) {
-                return -1;
-            }
-            return HeatColor.argb(Math.round(temperature));
+            // 过烧的白乘上去等于不染：白热要靠另加的一层发光/裂纹粒子，纯染色做不出来。
+            return state.argb();
         }, Items.IRON_INGOT, Items.GOLD_INGOT, Items.NETHERITE_INGOT, Items.DIAMOND);
     }
 
