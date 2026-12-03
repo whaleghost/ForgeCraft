@@ -47,3 +47,6 @@ __pycache__/
 /AGENTS.md
 ### Runtime logs ###
 logs/
+
+### Local reference art (vanilla extracts / user cutouts) ###
+/refs/
