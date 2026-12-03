@@ -12,7 +12,8 @@
 它们从原版铁工具贴图上抠下来，放在 refs/part_cutouts/，再接进 assets；
 本脚本只负责甲片与砧具座这两件工坊件，免得一跑就把抠图覆盖掉。
 原版参考图用 tools/extract_vanilla_iron_tools.py 提取到 refs/vanilla_iron_tools/。
-五个工具头已由用户从原版铁工具抠图接入 assets；本脚本不生成、不覆盖它们。
+五个工具头已由用户从原版铁工具抠图接入 assets，接入时去掉了交界的木色并居中；
+本脚本不生成、不覆盖它们。
 
 设计读法
 --------
