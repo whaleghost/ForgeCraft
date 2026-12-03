@@ -1,6 +1,7 @@
 package com.forgecraft.menu;
 
 import com.forgecraft.block.BrickFurnaceBlockEntity;
+import com.forgecraft.forging.StockHeat;
 import com.forgecraft.registry.ModBlocks;
 import com.forgecraft.registry.ModMenus;
 import net.minecraft.core.BlockPos;
@@ -17,14 +18,21 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * 砖炉的炉门。
+ * 砖炉的炉门：料格、燃料格与炉温读数。
  *
- * <p>只有一个燃料格：界面里能放能取，只收烧得着的东西。
- * 温度、燃烧进度、状态都走 {@link ContainerData}，每 tick 由服务端推给客户端。
+ * <p>两格都能放能取：料格只收能烧的料（一次一件），燃料格只收烧得着的东西。
+ * 温度、燃烧进度、状态都走 {@link ContainerData}，每 tick 由服务端推给客户端；
+ * 料的温度不在这里——它跟着料走，见 {@link StockHeat}。
  */
 public class BrickFurnaceMenu extends AbstractContainerMenu {
-    private final ContainerData data;
-    private final ContainerLevelAccess access;
+    /** 菜单里的槽位顺序：0 燃料、1 料；与方块实体的容器下标一致。 */
+    public static final int SLOT_FUEL = 0;
+    public static final int SLOT_STOCK = 1;
+
+    /** 料格在炉门左边，燃料格在右边；两格同高。 */
+    public static final int STOCK_SLOT_X = 44;
+    public static final int FUEL_SLOT_X = 66;
+    public static final int SLOT_Y = 76;
 
     /** 背包区：三行主背包与快捷栏的槽位左上角，以及“物品栏”标题的位置。 */
     public static final int INVENTORY_X = 8;
@@ -32,28 +40,45 @@ public class BrickFurnaceMenu extends AbstractContainerMenu {
     public static final int HOTBAR_Y = 198;
     public static final int INVENTORY_LABEL_Y = 128;
 
+    private final ContainerData data;
+    private final ContainerLevelAccess access;
+
     /** 服务端：数据直接读炉子，槽位也挂在炉子上。 */
     public BrickFurnaceMenu(int containerId, Inventory playerInventory, BrickFurnaceBlockEntity furnace) {
         this(containerId, playerInventory, furnace.getBlockPos(), furnace, furnace.createData());
     }
 
-    /** 客户端：燃料槽与数据结构由原版同步包填充。 */
+    /** 客户端：两格与数据结构由原版同步包填充。 */
     public BrickFurnaceMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buf) {
         this(containerId, playerInventory, buf.readBlockPos(),
-                new SimpleContainer(1),
+                new SimpleContainer(2),
                 new SimpleContainerData(BrickFurnaceBlockEntity.DATA_COUNT));
     }
 
-    private BrickFurnaceMenu(int containerId, Inventory playerInventory, BlockPos pos, Container fuel, ContainerData data) {
+    private BrickFurnaceMenu(int containerId, Inventory playerInventory, BlockPos pos,
+                             Container container, ContainerData data) {
         super(ModMenus.BRICK_FURNACE.get(), containerId);
         this.data = data;
         this.access = ContainerLevelAccess.create(playerInventory.player.level(), pos);
 
         // 燃料格：只收烧得着的东西，能放能拿；燃料在点火时预付。
-        this.addSlot(new Slot(fuel, 0, 44, 76) {
+        this.addSlot(new Slot(container, BrickFurnaceBlockEntity.SLOT_FUEL, FUEL_SLOT_X, SLOT_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return BrickFurnaceBlockEntity.isFuel(stack);
+            }
+        });
+
+        // 料格：只收能烧的料，一次一件；烧着时炉子把它往炉温上推。
+        this.addSlot(new Slot(container, BrickFurnaceBlockEntity.SLOT_STOCK, STOCK_SLOT_X, SLOT_Y) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return StockHeat.isHeatable(stack);
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 1;
             }
         });
 
@@ -81,18 +106,22 @@ public class BrickFurnaceMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack copy = stack.copy();
 
-        if (index == 0) {
-            // 燃料格 -> 背包
-            if (!this.moveItemStackTo(stack, 1, 37, true)) {
+        if (index < 2) {
+            // 炉子里的两格 -> 背包
+            if (!this.moveItemStackTo(stack, 2, 38, true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (BrickFurnaceBlockEntity.isFuel(stack) && this.moveItemStackTo(stack, 0, 1, false)) {
+        } else if (StockHeat.isHeatable(stack)
+                && this.moveItemStackTo(stack, SLOT_STOCK, SLOT_STOCK + 1, false)) {
+            // 背包里的料 -> 料格
+        } else if (BrickFurnaceBlockEntity.isFuel(stack)
+                && this.moveItemStackTo(stack, SLOT_FUEL, SLOT_FUEL + 1, false)) {
             // 背包里的燃料 -> 燃料格
-        } else if (index < 28) {
-            if (!this.moveItemStackTo(stack, 28, 37, false)) {
+        } else if (index < 29) {
+            if (!this.moveItemStackTo(stack, 29, 38, false)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!this.moveItemStackTo(stack, 1, 28, false)) {
+        } else if (!this.moveItemStackTo(stack, 2, 29, false)) {
             return ItemStack.EMPTY;
         }
 
@@ -146,6 +175,11 @@ public class BrickFurnaceMenu extends AbstractContainerMenu {
     }
 
     public ItemStack getFuelStack() {
-        return this.getSlot(0).getItem();
+        return this.getSlot(SLOT_FUEL).getItem();
+    }
+
+    /** 炉膛里那件料；界面与悬停都按它算火候。 */
+    public ItemStack getStockStack() {
+        return this.getSlot(SLOT_STOCK).getItem();
     }
 }

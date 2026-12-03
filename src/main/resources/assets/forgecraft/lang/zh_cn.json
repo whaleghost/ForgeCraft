@@ -6,6 +6,7 @@
   "gui.forgecraft.brick_furnace.temperature": "炉温",
   "gui.forgecraft.brick_furnace.fire_color": "火色 %s",
   "gui.forgecraft.brick_furnace.fuel": "燃料",
+  "gui.forgecraft.brick_furnace.stock": "料",
   "gui.forgecraft.brick_furnace.heat": "底温 %s °C",
   "gui.forgecraft.brick_furnace.no_heat": "底温 —",
   "gui.forgecraft.brick_furnace.status.empty": "空炉",
@@ -65,5 +66,7 @@
   "tooltip.forgecraft.part.untempered": "未回火",
   "tooltip.forgecraft.part.burnt": "过烧",
   "tooltip.forgecraft.part.bands": "可锻 %s–%s °C · 可淬 %s–%s °C",
-  "tooltip.forgecraft.part.temperature": "温度 %s °C"
+  "tooltip.forgecraft.part.temperature": "温度 %s °C",
+  "tooltip.forgecraft.stock.bands": "可锻 %s–%s °C · 可淬 %s–%s °C",
+  "tooltip.forgecraft.stock.temperature": "温度 %s °C"
 }

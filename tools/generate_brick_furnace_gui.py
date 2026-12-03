@@ -3,12 +3,13 @@
 
 Committed artifact:
   assets/forgecraft/textures/gui/brick_furnace.png   176x220, furnace panel on top, backpack below
-The mock under build/mock/ embeds sample text and the vanilla coal icon; it is not shipped.
+The mock under build/mock/ embeds sample text and the vanilla coal and iron ingot icons; it is not shipped.
 
 Pixel layout kept in sync with BrickFurnaceScreen / BrickFurnaceMenu:
   furnace panel   0..121    (no status strip: the bottom two text rows are gone)
   backpack panel  122..219  (inventory label y=128, rows 140/158/176, hotbar 198)
-  fuel slot       (44, 76)  gauge fill 14..31 x 28..111  burn bar 66..161 x 97..101
+  stock slot      (44, 76)  fuel slot (66, 76)
+  gauge fill 14..31 x 28..111  burn bar 66..165 x 94..104
 """
 
 import io
@@ -155,17 +156,18 @@ def build_texture():
     d.point((32, 38), fill=(164, 62, 36, 255))
     d.point((33, 38), fill=(164, 62, 36, 255))
 
-    # fuel slot
-    rect(d, 42, 74, 62, 94, INK)
-    rect(d, 43, 75, 61, 93, BRASS_DARK)
-    rect(d, 44, 76, 60, 92, RECESS)
-    d.line([(44, 76), (59, 76)], fill=(30, 24, 19, 255))
-    d.line([(44, 76), (44, 91)], fill=(30, 24, 19, 255))
+    # two slots on one row: stock on the left (44), fuel on the right (66)
+    for sx in (44, 66):
+        rect(d, sx - 2, 74, sx + 18, 94, INK)
+        rect(d, sx - 1, 75, sx + 17, 93, BRASS_DARK)
+        rect(d, sx, 76, sx + 16, 92, RECESS)
+        d.line([(sx, 76), (sx + 15, 76)], fill=(30, 24, 19, 255))
+        d.line([(sx, 76), (sx, 91)], fill=(30, 24, 19, 255))
 
     # burn-remaining bar recess: the only fuel readout left besides the base temperature
-    rect(d, 64, 94, 165, 105, INK)
-    rect(d, 65, 95, 164, 104, BRASS_DARK)
-    rect(d, 66, 96, 163, 103, RECESS)
+    rect(d, 66, 94, 166, 105, INK)
+    rect(d, 67, 95, 165, 104, BRASS_DARK)
+    rect(d, 68, 96, 164, 103, RECESS)
 
     # seam between the furnace door and the backpack page
     d.line([(3, 120), (172, 120)], fill=BRASS_DARK)
@@ -197,11 +199,11 @@ def font(size, bold=False):
     return ImageFont.load_default()
 
 
-def vanilla_icon():
+def vanilla_icon(name="coal.png"):
     jar = os.path.join(ROOT, "build", "moddev", "artifacts", "neoforge-21.1.265-client-extra-aka-minecraft-resources.jar")
     try:
         with zipfile.ZipFile(jar) as zf:
-            data = zf.read("assets/minecraft/textures/item/coal.png")
+            data = zf.read("assets/minecraft/textures/item/" + name)
         return Image.open(io.BytesIO(data)).convert("RGBA")
     except Exception:
         icon = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
@@ -237,10 +239,22 @@ def draw_gauge(d, temperature, target):
 def draw_burn_bar(d, burn, burn_total):
     if burn <= 0 or burn_total <= 0:
         return
-    bar_x, bar_y, bar_w, bar_h = 66, 97, 96, 5
+    bar_x, bar_y, bar_w, bar_h = 68, 97, 96, 5
     bar_fill = max(1, round(burn / burn_total * bar_w))
     d.rectangle([bar_x, bar_y, bar_x + bar_fill - 1, bar_y + bar_h - 1], fill=(224, 122, 42, 255))
     d.line([(bar_x, bar_y), (bar_x + bar_fill - 1, bar_y)], fill=(255, 196, 106, 255))
+
+
+def tint_icon(icon, color):
+    """Primitive heat tint for the mock; the real game uses HeatColor per quad."""
+    out = icon.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a:
+                px[x, y] = (r * color[0] // 255, g * color[1] // 255, b * color[2] // 255, a)
+    return out
 
 
 def build_mock(panel):
@@ -253,7 +267,7 @@ def build_mock(panel):
     draw = ImageDraw.Draw(canvas)
     draw.text((margin_x, 16), "砖炉 · 交互界面", font=font(30, True), fill=(240, 236, 226))
     draw.text((margin_x, 54),
-              "上：炉门（炉温 / 底温 / 状态）　下：背包　176×220",
+              "上：炉门（料 / 燃料 / 炉温 / 底温 / 状态）　下：背包　176×220",
               font=font(18), fill=(166, 160, 150))
 
     def p(x, y, ox=0):
@@ -277,10 +291,10 @@ def build_mock(panel):
     states = [
         dict(ox=0, temperature=860, target=900, fuel_heat=900, lit=True,
              status="燃烧中", status_color=(255, 154, 60), fire="火色 橙红",
-             burn=960, burn_total=1600),
+             burn=960, burn_total=1600, stock=980),
         dict(ox=pw + gap, temperature=20, target=0, fuel_heat=0, lit=False,
              status="空炉", status_color=(138, 138, 138), fire="火色 冷",
-             burn=0, burn_total=0),
+             burn=0, burn_total=0, stock=0),
     ]
 
     for st in states:
@@ -291,7 +305,11 @@ def build_mock(panel):
         draw_gauge(sd, st["temperature"], st["target"])
         draw_burn_bar(sd, st["burn"], st["burn_total"])
         if st["fuel_heat"] > 0:
-            state_panel.alpha_composite(vanilla_icon(), (44, 76))
+            state_panel.alpha_composite(vanilla_icon("coal.png"), (66, 76))
+        if st["stock"] >= 500:
+            state_panel.alpha_composite(tint_icon(vanilla_icon("iron_ingot.png"), (255, 166, 92)), (44, 76))
+        elif st["stock"] > 0:
+            state_panel.alpha_composite(vanilla_icon("iron_ingot.png"), (44, 76))
         panel3 = state_panel.resize((pw, ph), Image.NEAREST)
         drawing(ox)
 
@@ -306,12 +324,13 @@ def build_mock(panel):
              temperature_text_color(st["temperature"]), ox)
         text(44, 46, st["fire"], f_small, (185, 154, 98), ox)
 
-        text(44, 64, "燃料", f_label, MUTED, ox)
+        text(44, 64, "料", f_label, MUTED, ox)
+        text(66, 64, "燃料", f_label, MUTED, ox)
         if st["fuel_heat"] > 0:
-            text(66, 80, "底温 %d °C" % st["fuel_heat"], f_small,
+            text(90, 80, "底温 %d °C" % st["fuel_heat"], f_small,
                  temperature_text_color(st["fuel_heat"]) if st["lit"] else (185, 154, 98), ox)
         else:
-            text(66, 80, "底温 —", f_small, MUTED, ox)
+            text(90, 80, "底温 —", f_small, MUTED, ox)
 
         # 底部的状态行与操作提示已撤，炉门到进度条下方就收口
         text(8, INV_LABEL_Y, "物品栏", f_label, LABEL, ox)

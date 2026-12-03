@@ -1,6 +1,9 @@
 package com.forgecraft.block;
 
 import com.forgecraft.forging.BellowsTier;
+import com.forgecraft.forging.ForgeMaterial;
+import com.forgecraft.forging.ForgePartData;
+import com.forgecraft.forging.StockHeat;
 import com.forgecraft.menu.BrickFurnaceMenu;
 import com.forgecraft.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -39,6 +42,9 @@ import java.util.function.Predicate;
  *
  * <p>鼓风：{@link #blow} 只续“还在鼓”的计时，风压按 tick 涨落；
  * 目标温度 = 燃料底温 + {@link #bellowsBoost}，封顶在这一档风箱的天花板。
+ *
+ * <p>炉膛里还烧着一件料：烧着时按 tick 往炉温上靠，火灭了就按料自己的冷却速度回落。
+ * 料的温度不记在炉子里——它跟着料走（{@link StockHeat}），炉子只管这一炉有多热。
  */
 public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider, Container {
 
@@ -48,6 +54,13 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     public static final int MAX_TEMPERATURE = 1700;
     /** 没火但还高于这个温度，显示“余温”。 */
     public static final int COOLING_THRESHOLD = 120;
+
+    /** 炉膛里的两格：0 燃料、1 料。界面坐标见 {@code BrickFurnaceMenu}。 */
+    public static final int SLOT_FUEL = 0;
+    public static final int SLOT_STOCK = 1;
+
+    /** 料在炉里每 tick 往炉温上靠多少：炉温够时 20 到 900 约 11 秒。 */
+    private static final float STOCK_HEAT_PER_TICK = 4.0F;
 
     /** 每个 tick 升温多少；900 度约 15 秒到。 */
     private static final int HEAT_PER_TICK = 3;
@@ -105,6 +118,8 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
             new BurnTimeBand(Integer.MAX_VALUE, 1000));
 
     private ItemStack fuel = ItemStack.EMPTY;
+    /** 炉膛里的料；界面一次放一件，别的容器（漏斗之类）塞进来时整摞照收，不丢件。 */
+    private ItemStack stock = ItemStack.EMPTY;
     private int temperature = AMBIENT_TEMPERATURE;
     private boolean lit;
     private int burnTime;
@@ -155,6 +170,9 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
             }
         }
 
+        // 料跟着这一炉的温度走；火灭了就让它自己凉。
+        changed |= furnace.tickStock();
+
         // 每 tick 校一次方块态；只有真的换了才 setBlock。
         furnace.updateBlockState();
         if (changed) {
@@ -170,6 +188,44 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
             return Math.max(target, current - step);
         }
         return current;
+    }
+
+    /**
+     * 炉膛里的料：烧着时朝炉温靠；火灭了就按料自己的冷却速度往下掉。
+     *
+     * <p>不另给料排一个 tick 队列：温度与测量时刻一直在组件里，凉到常温由这里或
+     * {@code StockHeatEvents} 把组件摘掉。烧着时每 tick 都改写测量时刻，料就不会
+     * 在火里按“出炉冷却”掉温。
+     *
+     * @return 这一 tick 料有没有变；变了要 setChanged。
+     */
+    private boolean tickStock() {
+        if (stock.isEmpty() || level == null) {
+            return false;
+        }
+        ForgeMaterial material = StockHeat.materialOf(stock);
+        if (material == null) {
+            return false;
+        }
+
+        long now = level.getGameTime();
+        float current = StockHeat.temperatureOf(stock, now);
+        if (lit) {
+            float target = Math.min((float) temperature, (float) ForgePartData.MAX_TEMPERATURE);
+            // 往炉温上靠：比炉温低就快烧，比炉温高就按料自己的冷却速度退，不猛冷。
+            float next = current < target
+                    ? Math.min(target, current + STOCK_HEAT_PER_TICK)
+                    : Math.max(target, current - material.coolingPerSecond() / 20.0F);
+            StockHeat.set(stock, next, now);
+            return true;
+        }
+
+        // 火灭了：料在炉膛里自然凉；凉到常温就把组件摘掉，好和冷锭叠。
+        if (StockHeat.of(stock) != null && current <= ForgePartData.AMBIENT + 0.01F) {
+            StockHeat.clear(stock);
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -462,6 +518,9 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         if (!fuel.isEmpty()) {
             tag.put("Fuel", fuel.save(registries));
         }
+        if (!stock.isEmpty()) {
+            tag.put("Stock", stock.save(registries));
+        }
     }
 
     @Override
@@ -474,6 +533,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         currentFuelHeat = Math.max(0, tag.getInt("FuelHeat"));
         resetBellows();
         fuel = tag.contains("Fuel") ? ItemStack.parseOptional(registries, tag.getCompound("Fuel")) : ItemStack.EMPTY;
+        stock = tag.contains("Stock") ? ItemStack.parseOptional(registries, tag.getCompound("Stock")) : ItemStack.EMPTY;
 
         // 预付制下“烧着但格子里没料”是正常的（最后一根）；只清理没有燃烧时间的坏状态。
         if (lit && burnTime <= 0) {
@@ -489,27 +549,32 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
 
     @Override
     public int getContainerSize() {
-        return 1;
+        return 2;
     }
 
     @Override
     public boolean isEmpty() {
-        return fuel.isEmpty();
+        return fuel.isEmpty() && stock.isEmpty();
     }
 
     @Override
     @NotNull
     public ItemStack getItem(int slot) {
-        return slot == 0 ? fuel : ItemStack.EMPTY;
+        return switch (slot) {
+            case SLOT_FUEL -> fuel;
+            case SLOT_STOCK -> stock;
+            default -> ItemStack.EMPTY;
+        };
     }
 
     @Override
     @NotNull
     public ItemStack removeItem(int slot, int amount) {
-        if (slot != 0 || amount <= 0 || fuel.isEmpty()) {
+        ItemStack target = getItem(slot);
+        if (amount <= 0 || target.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        ItemStack removed = fuel.split(amount);
+        ItemStack removed = target.split(amount);
         if (!removed.isEmpty()) {
             setChanged();
             updateBlockState();
@@ -520,32 +585,43 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     @Override
     @NotNull
     public ItemStack removeItemNoUpdate(int slot) {
-        if (slot != 0) {
-            return ItemStack.EMPTY;
+        ItemStack removed = getItem(slot);
+        switch (slot) {
+            case SLOT_FUEL -> fuel = ItemStack.EMPTY;
+            case SLOT_STOCK -> stock = ItemStack.EMPTY;
+            default -> {
+                return ItemStack.EMPTY;
+            }
         }
-        ItemStack removed = fuel;
-        fuel = ItemStack.EMPTY;
         return removed;
     }
 
     @Override
     public void setItem(int slot, @NotNull ItemStack stack) {
-        if (slot != 0) {
-            return;
+        switch (slot) {
+            case SLOT_FUEL -> fuel = stack.isEmpty() ? ItemStack.EMPTY : stack.copy();
+            case SLOT_STOCK -> stock = stack.isEmpty() ? ItemStack.EMPTY : stack.copy();
+            default -> {
+                return;
+            }
         }
-        fuel = stack.isEmpty() ? ItemStack.EMPTY : stack.copy();
         setChanged();
         updateBlockState();
     }
 
     @Override
     public boolean canPlaceItem(int slot, @NotNull ItemStack stack) {
-        return slot == 0 && isFuel(stack);
+        return switch (slot) {
+            case SLOT_FUEL -> isFuel(stack);
+            case SLOT_STOCK -> StockHeat.isHeatable(stack);
+            default -> false;
+        };
     }
 
     @Override
     public void clearContent() {
         fuel = ItemStack.EMPTY;
+        stock = ItemStack.EMPTY;
         setChanged();
         updateBlockState();
     }

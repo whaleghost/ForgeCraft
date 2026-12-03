@@ -6,6 +6,7 @@
   "gui.forgecraft.brick_furnace.temperature": "Heat",
   "gui.forgecraft.brick_furnace.fire_color": "Colour %s",
   "gui.forgecraft.brick_furnace.fuel": "Fuel",
+  "gui.forgecraft.brick_furnace.stock": "Stock",
   "gui.forgecraft.brick_furnace.heat": "Base %s °C",
   "gui.forgecraft.brick_furnace.no_heat": "Base —",
   "gui.forgecraft.brick_furnace.status.empty": "Cold",
@@ -65,5 +66,7 @@
   "tooltip.forgecraft.part.untempered": "Untempered",
   "tooltip.forgecraft.part.burnt": "Burnt",
   "tooltip.forgecraft.part.bands": "Forge %s–%s °C · Quench %s–%s °C",
-  "tooltip.forgecraft.part.temperature": "Temperature %s °C"
+  "tooltip.forgecraft.part.temperature": "Temperature %s °C",
+  "tooltip.forgecraft.stock.bands": "Forge %s–%s °C · Quench %s–%s °C",
+  "tooltip.forgecraft.stock.temperature": "Temperature %s °C"
 }

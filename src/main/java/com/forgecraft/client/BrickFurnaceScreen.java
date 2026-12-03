@@ -14,8 +14,9 @@ import java.util.Locale;
 /**
  * 砖炉的炉门：上半是炉温尺与读数，下半是背包。
  *
- * <p>燃料块只留“底温”这一个读数，燃烧剩余时间只看进度条；燃料名、剩几分几秒
- * 这类描述一律不画。炉门底部也不再写状态行与操作提示。
+ * <p>炉门里两格：料在左、燃料在右。燃料块只留“底温”这一个读数，燃烧剩余时间
+ * 只看进度条；燃料名、剩几分几秒这类描述一律不画。料的火候不画在这里，看它的悬停。
+ * 炉门底部也不再写状态行与操作提示。
  * 尺子是固定 0–1700，不随料换；这一炉此刻能到的温度（燃料底温 + 鼓风）
  * 在尺上画一道金线，当前温度画到哪，一眼能看出还差多少。
  *
@@ -35,12 +36,17 @@ public class BrickFurnaceScreen extends AbstractContainerScreen<BrickFurnaceMenu
     private static final int GAUGE_WIDTH = 18;
     private static final int GAUGE_HEIGHT = 84;
 
+    /** 两格的标签：料在左、燃料在右，跟着槽位走。 */
+    private static final int STOCK_LABEL_X = 44;
+    private static final int FUEL_LABEL_X = 66;
+    private static final int SLOT_LABEL_Y = 64;
+
     /** 底温读数，和燃料格垂直居中。 */
-    private static final int FUEL_HEAT_X = 66;
+    private static final int FUEL_HEAT_X = 90;
     private static final int FUEL_HEAT_Y = 80;
 
     /** 燃烧进度条：框画在贴图里，烧着时按这一根的剩余时间填。 */
-    private static final int BAR_X = 66;
+    private static final int BAR_X = 68;
     private static final int BAR_Y = 97;
     private static final int BAR_WIDTH = 96;
     private static final int BAR_HEIGHT = 5;
@@ -147,9 +153,11 @@ public class BrickFurnaceScreen extends AbstractContainerScreen<BrickFurnaceMenu
                         Component.translatable("gui.forgecraft.fire_color." + fireColorKey(temperature)).getString()),
                 44, 46, 0xFFB99A62, false);
 
-        // 燃料：正烧那一根的底温；没点火时是下一根的底温，炉里没料就画个短横。
+        // 两格的标签：料在左、燃料在右；底温只属于燃料。
+        guiGraphics.drawString(this.font, Component.translatable("gui.forgecraft.brick_furnace.stock"),
+                STOCK_LABEL_X, SLOT_LABEL_Y, LABEL_COLOR, false);
         guiGraphics.drawString(this.font, Component.translatable("gui.forgecraft.brick_furnace.fuel"),
-                44, 64, LABEL_COLOR, false);
+                FUEL_LABEL_X, SLOT_LABEL_Y, LABEL_COLOR, false);
         int fuelHeat = this.menu.getFuelHeat();
         if (fuelHeat > 0) {
             boolean lit = this.menu.isLit();

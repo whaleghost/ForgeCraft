@@ -1,5 +1,6 @@
 package com.forgecraft;
 
+import com.forgecraft.event.StockHeatEvents;
 import com.forgecraft.recipe.VanillaRecipeBoundary;
 import com.forgecraft.registry.ModBlockEntities;
 import com.forgecraft.registry.ModBlocks;
@@ -15,8 +16,8 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 /**
  * ForgeCraft 主类。
  *
- * <p>这一版是锻造线的第一段地基：注册方块与物品，砖炉已经带炉膛、燃料、炉温界面
- * 与手鼓鼓风；砧与锻打继续往上叠。
+ * <p>这一版是锻造线的第一段地基：注册方块与物品，砖炉已经带炉膛、燃料、炉温界面、
+ * 手鼓鼓风与烧料（料温跟着料走）；砧与锻打继续往上叠。
  */
 @Mod(ForgeCraft.MODID)
 public final class ForgeCraft {
@@ -32,6 +33,8 @@ public final class ForgeCraft {
 
         NeoForge.EVENT_BUS.addListener(VanillaRecipeBoundary::onServerStarted);
         NeoForge.EVENT_BUS.addListener(VanillaRecipeBoundary::onDatapackSync);
+        NeoForge.EVENT_BUS.addListener(StockHeatEvents::onItemTooltip);
+        NeoForge.EVENT_BUS.addListener(StockHeatEvents::onPlayerTick);
     }
 
     private void addCreativeTabItems(BuildCreativeModeTabContentsEvent event) {
