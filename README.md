@@ -12,7 +12,7 @@
 | --- | --- |
 | [DESIGN.md](docs/DESIGN.md) | 世界观与背景故事。唯一设定源，不写玩法。 |
 | [GAMEPLAY.md](docs/GAMEPLAY.md) | 玩法总览与文件地图（v5.19）。 |
-| 玩法分册 | [工具](docs/工具.md)、[材料](docs/材料.md)、[锻打与强化](docs/锻打与强化.md)、[势力](docs/势力.md)、[商业系统](docs/商业系统.md)、[结构](docs/结构.md)、[引导流程](docs/引导流程.md)、[配方](docs/配方.md) |
+| 玩法分册 | [工具](docs/工具.md)、[材料](docs/材料.md)、[锻打与强化](docs/锻打与强化.md)、[强化](docs/强化.md)、[势力](docs/势力.md)、[商业系统](docs/商业系统.md)、[结构](docs/结构.md)、[引导流程](docs/引导流程.md)、[配方](docs/配方.md) |
 
 写作约定：世界观与玩法分家。设定只进 [DESIGN.md](docs/DESIGN.md)，机制只进 [GAMEPLAY.md](docs/GAMEPLAY.md) 及其分册。
 
